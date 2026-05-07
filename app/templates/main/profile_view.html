@@ -1,0 +1,593 @@
+{% extends 'base.html' %}
+{% block title %}Профиль | Tayno{% endblock %}
+{% block content %}
+{% set profile_page_url = url_for('main.profile') if is_own_profile else url_for('main.user_profile', user_id=profile_user.id) %}
+<div class="vk-shell">
+    <aside class="panel glass vk-left">
+        <nav class="vk-menu">
+            <a class="vk-menu-item active" href="{{ url_for('main.profile') }}"><i class="fa-regular fa-user"></i> Профиль</a>
+            <a class="vk-menu-item" href="{{ url_for('feed.index') }}"><i class="fa-regular fa-newspaper"></i> Лента</a>
+            <a class="vk-menu-item" href="{{ url_for('main.music') }}"><i class="fa-solid fa-music"></i> Музыка</a>
+            <a class="vk-menu-item" href="{{ url_for('main.messages') }}"><i class="fa-regular fa-comments"></i> Сообщения</a>
+            <a class="vk-menu-item" href="{{ url_for('main.search') }}"><i class="fa-solid fa-magnifying-glass"></i> Поиск</a>
+            <a class="vk-menu-item" href="{{ url_for('main.settings') }}"><i class="fa-solid fa-sliders"></i> Настройки</a>
+        </nav>
+    </aside>
+
+    <section class="vk-main">
+        <article class="panel glass profile-hero">
+            {% set cover_file = profile_user.settings.get('profile_cover') if profile_user.settings else None %}
+            <div class="hero-cover"{% if cover_file %} style="background-image: linear-gradient(135deg, rgba(22,32,48,.45), rgba(16,22,36,.45)), url('{{ url_for('static', filename='uploads/' ~ cover_file) }}'); background-size: cover; background-position: center;"{% endif %}>
+                {% if is_own_profile %}
+                    <form id="cover-upload-form" method="POST" action="{{ url_for('main.upload_profile_cover') }}" enctype="multipart/form-data">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input id="cover-upload-input" type="file" name="cover" accept=".jpg,.jpeg,.png,.webp,.gif" hidden data-no-enhance="1">
+                        <button type="button" class="hero-cover-btn" id="cover-upload-trigger"><i class="fa-solid fa-pen"></i> Изменить обложку</button>
+                    </form>
+                {% endif %}
+            </div>
+            <div class="hero-bottom">
+                <img class="hero-avatar" src="{{ url_for('static', filename='uploads/' ~ (profile_user.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                <div class="hero-meta">
+                    <h2>{{ profile_user.full_name }}</h2>
+                    <p>{{ profile_user.status or 'Укажите информацию о себе' }}</p>
+                </div>
+                <div class="hero-actions">
+                    {% if is_own_profile %}
+                        <a class="btn-secondary" href="{{ url_for('auth.profile') }}">Редактировать профиль</a>
+                    {% else %}
+                        {% if current_user.is_admin %}
+                            <a class="btn-secondary" href="{{ url_for('main.admin_edit_user_name', user_id=profile_user.id) }}">Редактировать имя</a>
+                        {% endif %}
+                        <form method="POST" action="{{ url_for('chats.private_chat', user_id=profile_user.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn-secondary" type="submit">Написать</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('friends.add_friend', user_id=profile_user.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn-primary" type="submit">Добавить в друзья</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+        </article>
+
+        <article class="panel glass profile-media-card">
+            <div class="profile-section-head">
+                <div>
+                    <h3>Медиа</h3>
+                    <p class="muted">Треки, фотографии и видео из профиля, постов и диалогов.</p>
+                </div>
+                <div class="media-tabs">
+                    <a class="media-tab {% if media_view == 'music' %}active{% endif %}" href="{{ profile_page_url }}?media=music&posts={{ post_view }}"><i class="fa-solid fa-music"></i> Музыка <span>{{ profile_media.music|length }}</span></a>
+                    <a class="media-tab {% if media_view == 'photos' %}active{% endif %}" href="{{ profile_page_url }}?media=photos&posts={{ post_view }}"><i class="fa-regular fa-image"></i> Фото <span>{{ profile_media.photos|length }}</span></a>
+                    <a class="media-tab {% if media_view == 'videos' %}active{% endif %}" href="{{ profile_page_url }}?media=videos&posts={{ post_view }}"><i class="fa-solid fa-film"></i> Видео <span>{{ profile_media.videos|length }}</span></a>
+                </div>
+            </div>
+
+            {% if media_view == 'music' %}
+                <div class="music-list profile-music-list">
+                    {% for track in profile_media.music %}
+                        <article class="music-row profile-track-row">
+                            <div class="profile-track-main">
+                                {% if track.cover %}
+                                    <img class="profile-track-cover" src="{{ track.cover }}" alt="cover">
+                                {% else %}
+                                    <div class="player-cover profile-track-cover">{{ (track.title or 'T')[:1] }}</div>
+                                {% endif %}
+                                <div class="profile-track-meta">
+                                    <strong>{{ track.title }}</strong>
+                                    <small>{{ track.kind }}{% if track.duration %} • {{ track.duration }}{% endif %}</small>
+                                </div>
+                            </div>
+                            <div class="row-actions">
+                                <button type="button" class="tiny-btn" data-action="play-profile-track" data-track='{{ track | tojson | forceescape }}'>
+                                    <i class="fa-solid fa-play"></i> Слушать
+                                </button>
+                                <button type="button" class="tiny-btn" data-action="share-profile-track" data-track='{{ track | tojson | forceescape }}'>
+                                    <i class="fa-solid fa-share"></i> Переслать
+                                </button>
+                            </div>
+                        </article>
+                    {% else %}
+                        <div class="profile-empty-state">
+                            <i class="fa-solid fa-music"></i>
+                            <p>{% if is_own_profile %}Пока нет музыкальных треков. Можно открыть вкладку Музыка и взять трек из каталога Zaycev или поделиться им в чате.{% else %}Пользователь пока не делился музыкой.{% endif %}</p>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% elif media_view == 'photos' %}
+                <div class="media-grid profile-photo-grid">
+                    {% for photo in profile_media.photos %}
+                        <button
+                            type="button"
+                            class="media-thumb media-thumb-photo"
+                            data-action="open-profile-media"
+                            data-media-type="image"
+                            data-media-src="{{ photo.src }}"
+                            data-media-title="{{ photo.title }}"
+                            data-media-meta="{{ photo.meta }}"
+                            style="background-image: linear-gradient(180deg, rgba(10,10,10,.08), rgba(10,10,10,.2)), url('{{ photo.src }}'); background-size: cover; background-position: center;"
+                        >
+                            <span class="media-thumb-label">{{ photo.title }}</span>
+                        </button>
+                    {% else %}
+                        <div class="profile-empty-state">
+                            <i class="fa-regular fa-image"></i>
+                            <p>Фотографии пока не найдены.</p>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="profile-video-grid">
+                    {% for video in profile_media.videos %}
+                        <article class="profile-video-card">
+                            <video class="profile-video-player" src="{{ video.src }}" controls preload="metadata"></video>
+                            <div class="profile-video-meta">
+                                <strong>{{ video.title }}</strong>
+                                <small>{{ video.meta }}</small>
+                            </div>
+                        </article>
+                    {% else %}
+                        <div class="profile-empty-state">
+                            <i class="fa-solid fa-film"></i>
+                            <p>Видео пока не найдены.</p>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </article>
+
+        <article class="panel glass posts-card">
+            {% if is_own_profile %}
+            <form id="inline-post-create" class="inline-post-create" method="POST" action="{{ url_for('main.create_profile_post') }}" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <textarea name="body" rows="3" placeholder="Что у вас нового?"></textarea>
+                <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp,.gif">
+                <div class="row-actions">
+                    <button type="submit" class="btn-primary">Опубликовать</button>
+                </div>
+            </form>
+            {% endif %}
+            <div class="posts-tabs">
+                <a class="media-tab {% if post_view == 'all' %}active{% endif %}" href="{{ profile_page_url }}?media={{ media_view }}&posts=all">Все посты</a>
+                <a class="media-tab {% if post_view == 'mine' %}active{% endif %}" href="{{ profile_page_url }}?media={{ media_view }}&posts=mine">Мои посты</a>
+                {% if is_own_profile %}
+                    <a class="media-tab {% if post_view == 'archive' %}active{% endif %}" href="{{ profile_page_url }}?media={{ media_view }}&posts=archive">Архив</a>
+                {% endif %}
+            </div>
+            <div class="posts-list">
+                {% for post in posts %}
+                    <div class="post-item" id="post-{{ post.id }}">
+                        <div class="profile-post-head">
+                            <img class="friend-avatar" src="{{ url_for('static', filename='uploads/' ~ (post.author.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                            <div class="profile-post-meta">
+                                <div class="profile-post-author">{{ post.author.full_name }}</div>
+                                <small class="muted">{{ post.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                            </div>
+                            {% if post.id in archived_post_ids %}
+                                <span class="post-archive-badge">В архиве</span>
+                            {% endif %}
+                            {% if (is_own_profile and post.author_id == current_user.id) or current_user.is_admin %}
+                                <div class="post-menu-wrap">
+                                    <button type="button" class="tiny-btn post-menu-trigger" data-action="toggle-post-menu" data-post-id="{{ post.id }}" aria-label="Меню поста">
+                                        <i class="fa-solid fa-ellipsis"></i>
+                                    </button>
+                                    <div class="post-menu" id="post-menu-{{ post.id }}" hidden>
+                                        {% if is_own_profile and post.author_id == current_user.id and post.id not in archived_post_ids %}
+                                            <button type="button" class="post-menu-item" data-action="toggle-edit-post" data-post-id="{{ post.id }}">
+                                                <i class="fa-regular fa-pen-to-square"></i> Редактировать
+                                            </button>
+                                        {% endif %}
+                                        {% if is_own_profile and post.author_id == current_user.id and post.id in archived_post_ids %}
+                                            <form method="POST" action="{{ url_for('main.restore_profile_post', post_id=post.id) }}">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <button class="post-menu-item" type="submit"><i class="fa-solid fa-box-open"></i> Вернуть из архива</button>
+                                            </form>
+                                        {% elif is_own_profile and post.author_id == current_user.id %}
+                                            <form method="POST" action="{{ url_for('main.archive_profile_post', post_id=post.id) }}">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <button class="post-menu-item" type="submit"><i class="fa-solid fa-box-archive"></i> В архив</button>
+                                            </form>
+                                        {% endif %}
+                                        <form method="POST" action="{{ url_for('feed.delete', post_id=post.id) }}" onsubmit="return confirm('Удалить пост?');">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button class="post-menu-item danger" type="submit"><i class="fa-regular fa-trash-can"></i> Удалить</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        {% if post.body %}
+                            <div class="post-body-wrap" data-post-body-wrap>
+                                <p class="profile-post-body post-collapsible" data-post-body>{{ post.body }}</p>
+                                <button type="button" class="post-expand-btn" data-action="toggle-post-body" hidden>Показать полностью</button>
+                            </div>
+                        {% endif %}
+
+                        {% if post.image %}
+                            <button type="button" class="profile-post-image-btn" data-action="open-photo-modal" data-image-src="{{ url_for('static', filename='uploads/' ~ post.image) }}" data-post-id="{{ post.id }}">
+                                <img src="{{ url_for('static', filename='uploads/' ~ post.image) }}" alt="post-image" class="post-image">
+                            </button>
+                        {% endif %}
+
+                        <div class="row-actions profile-post-actions">
+                            {% set liked_by_me = (post.likes | selectattr('user_id', 'equalto', current_user.id) | list | length) > 0 %}
+                            <form method="POST" action="{{ url_for('feed.like', post_id=post.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="tiny-btn post-action-btn{% if liked_by_me %} liked{% endif %}" type="submit" aria-label="Лайк">
+                                    <i class="{% if liked_by_me %}fa-solid{% else %}fa-regular{% endif %} fa-heart"></i>
+                                    <span>{{ post.likes|length }}</span>
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url_for('feed.repost', post_id=post.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="tiny-btn post-action-btn" type="submit" aria-label="Репост">
+                                    <i class="fa-solid fa-retweet"></i>
+                                </button>
+                            </form>
+                            <span class="post-comments-chip"><i class="fa-regular fa-comments"></i> {{ post.comments|length }}</span>
+                        </div>
+
+                        {% if is_own_profile and post.author_id == current_user.id and post.id not in archived_post_ids %}
+                        <form class="inline-edit-post" id="edit-post-{{ post.id }}" method="POST" action="{{ url_for('feed.edit', post_id=post.id) }}" enctype="multipart/form-data" hidden>
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <textarea name="body" rows="3">{{ post.body }}</textarea>
+                            <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp,.gif">
+                            {% if post.image %}
+                                <label class="checkbox"><input type="checkbox" name="remove_image" value="1"> Удалить текущее фото</label>
+                            {% endif %}
+                            <div class="row-actions">
+                                <button type="button" class="btn-secondary" data-action="toggle-edit-post" data-post-id="{{ post.id }}">Отмена</button>
+                                <button type="submit" class="btn-primary">Сохранить</button>
+                            </div>
+                        </form>
+                        {% endif %}
+
+                        <form method="POST" action="{{ url_for('feed.comment', post_id=post.id) }}" class="profile-comment-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="text" name="body" placeholder="Оставить комментарий..." required>
+                            <button class="tiny-btn" type="submit">Отправить</button>
+                        </form>
+
+                        <div class="profile-comments">
+                            {% for comment in post.comments | selectattr('parent_id', 'none') | sort(attribute='created_at') %}
+                                <div class="profile-comment">
+                                    <img class="friend-avatar" src="{{ url_for('static', filename='uploads/' ~ (comment.author.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                                    <div class="profile-comment-main">
+                                        <div class="profile-comment-top">
+                                            <strong>{{ comment.author.full_name }}</strong>
+                                            <small class="muted">{{ comment.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                        </div>
+                                        <div class="profile-comment-text">{{ comment.body }}</div>
+                                        <div class="row-actions">
+                                            {% set comment_liked_by_me = comment.id in liked_comment_ids %}
+                                            <form method="POST" action="{{ url_for('feed.like_comment', comment_id=comment.id) }}">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <button class="tiny-btn comment-like-btn{% if comment_liked_by_me %} liked{% endif %}" type="submit">
+                                                    <i class="{% if comment_liked_by_me %}fa-solid{% else %}fa-regular{% endif %} fa-heart"></i> {{ comment.likes|length }}
+                                                </button>
+                                            </form>
+                                            {% if current_user.is_admin or comment.author_id == current_user.id %}
+                                                <form method="POST" action="{{ url_for('feed.delete_comment', comment_id=comment.id) }}" onsubmit="return confirm('Удалить комментарий?');">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <button class="tiny-btn danger" type="submit"><i class="fa-regular fa-trash-can"></i></button>
+                                                </form>
+                                            {% endif %}
+                                            <button
+                                                type="button"
+                                                class="tiny-btn"
+                                                data-action="toggle-reply-form"
+                                                data-target-id="reply-form-{{ comment.id }}"
+                                            >
+                                                Ответить
+                                            </button>
+                                        </div>
+
+                                        <form
+                                            id="reply-form-{{ comment.id }}"
+                                            method="POST"
+                                            action="{{ url_for('feed.comment', post_id=post.id) }}"
+                                            class="profile-comment-form profile-reply-form"
+                                            hidden
+                                        >
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <input type="hidden" name="parent_comment_id" value="{{ comment.id }}">
+                                            <input type="text" name="body" placeholder="Ваш ответ..." required>
+                                            <button class="tiny-btn" type="submit">Отправить</button>
+                                        </form>
+
+                                        {% set replies = post.comments | selectattr('parent_id', 'equalto', comment.id) | sort(attribute='created_at') | list %}
+                                        {% if replies %}
+                                            <div class="comment-replies">
+                                                {% for reply in replies %}
+                                                    <div class="profile-comment reply-comment">
+                                                        <img class="friend-avatar" src="{{ url_for('static', filename='uploads/' ~ (reply.author.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                                                        <div class="profile-comment-main">
+                                                            <div class="profile-comment-top">
+                                                                <strong>{{ reply.author.full_name }}</strong>
+                                                                <small class="muted">{{ reply.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                                            </div>
+                                                            <div class="profile-comment-text">{{ reply.body }}</div>
+                                                            <div class="row-actions">
+                                                                {% set reply_liked_by_me = reply.id in liked_comment_ids %}
+                                                                <form method="POST" action="{{ url_for('feed.like_comment', comment_id=reply.id) }}">
+                                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                                    <button class="tiny-btn comment-like-btn{% if reply_liked_by_me %} liked{% endif %}" type="submit">
+                                                                        <i class="{% if reply_liked_by_me %}fa-solid{% else %}fa-regular{% endif %} fa-heart"></i> {{ reply.likes|length }}
+                                                                    </button>
+                                                                </form>
+                                                                {% if current_user.is_admin or reply.author_id == current_user.id %}
+                                                                    <form method="POST" action="{{ url_for('feed.delete_comment', comment_id=reply.id) }}" onsubmit="return confirm('Удалить комментарий?');">
+                                                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                                        <button class="tiny-btn danger" type="submit"><i class="fa-regular fa-trash-can"></i></button>
+                                                                    </form>
+                                                                {% endif %}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            {% else %}
+                                <div class="empty-note">Комментариев пока нет.</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="post-stub-empty">
+                        <div>
+                            <i class="fa-regular fa-newspaper"></i>
+                            <p>
+                                {% if post_view == 'archive' %}
+                                    Архив пока пуст.
+                                {% elif post_view == 'mine' %}
+                                    Здесь пока нет собственных постов без репостов.
+                                {% else %}
+                                    Пока нет ни одного поста.
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </article>
+    </section>
+
+    <aside class="vk-right">
+        <article class="panel glass widget">
+            <h3>О себе</h3>
+            <p class="muted">{{ profile_user.bio or 'Информация пока не заполнена.' }}</p>
+        </article>
+
+        <article class="panel glass widget">
+            <h3>Друзья онлайн <small>{{ friends|length }}</small></h3>
+            <ul class="friend-list compact">
+                {% for friend in friends[:8] %}
+                    <li>
+                        <img class="friend-avatar" src="{{ url_for('static', filename='uploads/' ~ (friend.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                        <div class="friend-meta">
+                            <div><a href="{{ url_for('main.user_profile', user_id=friend.id) }}">{{ friend.full_name }}</a></div>
+                            <small><span class="status-dot {{ 'online' if friend.is_online else 'offline' }}"></span>{{ 'онлайн' if friend.is_online else 'не в сети' }}</small>
+                        </div>
+                    </li>
+                {% else %}
+                    <li class="empty-note">Пока нет друзей.</li>
+                {% endfor %}
+            </ul>
+        </article>
+
+        <article class="panel glass widget">
+            <h3>Подписки</h3>
+            <div class="subscription-list">
+                {% for group in subscriptions_groups %}
+                    <a class="subscription-item subscription-link" href="{{ url_for('main.group_profile', group_id=group.id) }}">
+                        <span>{{ group.title or ('Группа #' ~ group.id) }}</span>
+                        <small>{{ group.members|length }} участников</small>
+                    </a>
+                {% else %}
+                    <div class="empty-note">Пока нет сообществ.</div>
+                {% endfor %}
+            </div>
+        </article>
+    </aside>
+</div>
+
+<div class="photo-modal" id="photo-modal" hidden>
+    <div class="photo-modal-card glass">
+        <div class="photo-modal-head">
+            <strong>Фото поста</strong>
+            <button type="button" class="player-library-close" id="photo-modal-close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <img id="photo-modal-image" class="photo-modal-image" src="" alt="photo">
+        <div class="row-actions">
+            <form id="photo-modal-like-form" method="POST" action="">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn-secondary" type="submit"><i class="fa-regular fa-heart"></i></button>
+            </form>
+            <form id="photo-modal-repost-form" method="POST" action="">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn-secondary" type="submit"><i class="fa-solid fa-retweet"></i></button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="photo-modal" id="profile-media-modal" hidden>
+    <div class="photo-modal-card glass">
+        <div class="photo-modal-head">
+            <div>
+                <strong id="profile-media-modal-title">Медиа</strong>
+                <div class="muted" id="profile-media-modal-meta"></div>
+            </div>
+            <button type="button" class="player-library-close" id="profile-media-modal-close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <img id="profile-media-modal-image" class="photo-modal-image" src="" alt="media" hidden>
+        <video id="profile-media-modal-video" class="photo-modal-image" controls hidden></video>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+(() => {
+  const trigger = document.getElementById('cover-upload-trigger');
+  const input = document.getElementById('cover-upload-input');
+  const form = document.getElementById('cover-upload-form');
+  if (trigger && input && form) {
+    trigger.addEventListener('click', () => input.click());
+    input.addEventListener('change', () => {
+      if (input.files && input.files.length > 0) form.submit();
+    });
+  }
+
+  document.querySelectorAll('[data-action="toggle-edit-post"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const postId = btn.getAttribute('data-post-id');
+      const formEl = document.getElementById(`edit-post-${postId}`);
+      if (!formEl) return;
+      if (formEl.hasAttribute('hidden')) formEl.removeAttribute('hidden');
+      else formEl.setAttribute('hidden', '');
+    });
+  });
+
+  document.querySelectorAll('[data-action="toggle-post-menu"]').forEach((btn) => {
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const postId = btn.getAttribute('data-post-id');
+      const menu = document.getElementById(`post-menu-${postId}`);
+      if (!menu) return;
+
+      document.querySelectorAll('.post-menu').forEach((item) => {
+        if (item !== menu) item.setAttribute('hidden', '');
+      });
+
+      if (menu.hasAttribute('hidden')) menu.removeAttribute('hidden');
+      else menu.setAttribute('hidden', '');
+    });
+  });
+
+  document.addEventListener('click', (event) => {
+    if (event.target.closest('.post-menu-wrap')) return;
+    document.querySelectorAll('.post-menu').forEach((item) => item.setAttribute('hidden', ''));
+  });
+
+  const photoModal = document.getElementById('photo-modal');
+  const photoClose = document.getElementById('photo-modal-close');
+  const photoImage = document.getElementById('photo-modal-image');
+  const likeForm = document.getElementById('photo-modal-like-form');
+  const repostForm = document.getElementById('photo-modal-repost-form');
+
+  const closePhotoModal = () => {
+    if (!photoModal) return;
+    photoModal.setAttribute('hidden', '');
+  };
+
+  document.querySelectorAll('[data-action="open-photo-modal"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!photoModal || !photoImage || !likeForm || !repostForm) return;
+      const src = btn.getAttribute('data-image-src');
+      const postId = btn.getAttribute('data-post-id');
+      if (!src || !postId) return;
+      photoImage.src = src;
+      likeForm.action = `/feed/like/${postId}`;
+      repostForm.action = `/feed/repost/${postId}`;
+      photoModal.removeAttribute('hidden');
+    });
+  });
+
+  if (photoClose) photoClose.addEventListener('click', closePhotoModal);
+  if (photoModal) {
+    photoModal.addEventListener('click', (event) => {
+      if (event.target === photoModal) closePhotoModal();
+    });
+  }
+
+  const profileMediaModal = document.getElementById('profile-media-modal');
+  const profileMediaTitle = document.getElementById('profile-media-modal-title');
+  const profileMediaMeta = document.getElementById('profile-media-modal-meta');
+  const profileMediaImage = document.getElementById('profile-media-modal-image');
+  const profileMediaVideo = document.getElementById('profile-media-modal-video');
+  const profileMediaClose = document.getElementById('profile-media-modal-close');
+
+  const closeProfileMediaModal = () => {
+    if (!profileMediaModal) return;
+    profileMediaModal.setAttribute('hidden', '');
+    if (profileMediaImage) {
+      profileMediaImage.setAttribute('hidden', '');
+      profileMediaImage.src = '';
+    }
+    if (profileMediaVideo) {
+      profileMediaVideo.pause();
+      profileMediaVideo.setAttribute('hidden', '');
+      profileMediaVideo.removeAttribute('src');
+      profileMediaVideo.load();
+    }
+  };
+
+  document.querySelectorAll('[data-action="open-profile-media"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const type = btn.getAttribute('data-media-type');
+      const src = btn.getAttribute('data-media-src');
+      const title = btn.getAttribute('data-media-title') || 'Медиа';
+      const meta = btn.getAttribute('data-media-meta') || '';
+      if (!profileMediaModal || !src) return;
+
+      if (profileMediaTitle) profileMediaTitle.textContent = title;
+      if (profileMediaMeta) profileMediaMeta.textContent = meta;
+
+      if (type === 'video' && profileMediaVideo) {
+        profileMediaImage?.setAttribute('hidden', '');
+        profileMediaVideo.src = src;
+        profileMediaVideo.removeAttribute('hidden');
+      } else if (profileMediaImage) {
+        profileMediaVideo?.setAttribute('hidden', '');
+        if (profileMediaVideo) {
+          profileMediaVideo.pause();
+          profileMediaVideo.removeAttribute('src');
+          profileMediaVideo.load();
+        }
+        profileMediaImage.src = src;
+        profileMediaImage.removeAttribute('hidden');
+      }
+
+      profileMediaModal.removeAttribute('hidden');
+    });
+  });
+
+  profileMediaClose?.addEventListener('click', closeProfileMediaModal);
+  profileMediaModal?.addEventListener('click', (event) => {
+    if (event.target === profileMediaModal) closeProfileMediaModal();
+  });
+
+  document.querySelectorAll('[data-action="play-profile-track"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const track = JSON.parse(btn.getAttribute('data-track') || '{}');
+      if (!track?.src || !window.MaxApp?.player?.playTrack?.(track, true)) {
+        if (typeof window.showGlassToast === 'function') window.showGlassToast('Не удалось запустить трек.');
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-action="share-profile-track"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const track = JSON.parse(btn.getAttribute('data-track') || '{}');
+      if (!track?.src || !window.MaxApp?.player?.shareTrack?.(track)) {
+        if (typeof window.showGlassToast === 'function') window.showGlassToast('Не удалось открыть пересылку трека.');
+      }
+    });
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      closePhotoModal();
+      closeProfileMediaModal();
+    }
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}Вход | Tayno{% endblock %}
+{% block content %}
+<section class="auth-shell">
+    <div class="auth-stage">
+        <article class="auth-copy glass">
+            <span class="auth-badge">Back to Tayno</span>
+            <h1>Вход в Tayno</h1>
+            <p class="auth-copy-text">
+                Возвращайтесь к чатам, ленте и плейлистам в том же мягком прозрачном пространстве.
+            </p>
+        </article>
+
+        <section class="auth-wrap glass">
+            <div class="auth-head">
+                <span class="auth-kicker">Welcome back</span>
+                <h2>Авторизация</h2>
+                <p>Используйте email и пароль от вашего аккаунта.</p>
+            </div>
+
+            <form method="POST" class="auth-form-grid auth-form-single">
+                {{ form.hidden_tag() }}
+
+                <div class="field-shell field-span-2">
+                    <label class="field-label" for="{{ form.email.id }}">{{ form.email.label.text }}</label>
+                    {{ form.email(class_='field-input', placeholder='you@tayno.app', autocomplete='email', type='email') }}
+                    {% if form.email.errors %}
+                        <div class="field-errors">
+                            {% for error in form.email.errors %}<span>{{ error }}</span>{% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="field-shell field-span-2">
+                    <label class="field-label" for="{{ form.password.id }}">{{ form.password.label.text }}</label>
+                    {{ form.password(class_='field-input', placeholder='Ваш пароль', autocomplete='current-password') }}
+                    {% if form.password.errors %}
+                        <div class="field-errors">
+                            {% for error in form.password.errors %}<span>{{ error }}</span>{% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <label class="checkbox auth-checkbox field-span-2">{{ form.remember() }} <span>Запомнить меня</span></label>
+
+                <div class="auth-submit-row field-span-2">
+                    {{ form.submit(class_='btn-primary auth-submit') }}
+                </div>
+            </form>
+
+            <div class="auth-links auth-links-stack">
+                <a href="{{ url_for('auth.register') }}">Создать аккаунт</a>
+                <a href="{{ url_for('auth.request_password_reset') }}">Забыли пароль?</a>
+            </div>
+        </section>
+    </div>
+</section>
+{% endblock %}

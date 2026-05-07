@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% block title %}Музыка | Tayno{% endblock %}
+{% block content %}
+<div class="vk-shell music-page-shell">
+    <aside class="panel glass vk-left">
+        <nav class="vk-menu">
+            <a class="vk-menu-item" href="{{ url_for('main.profile') }}"><i class="fa-regular fa-user"></i> Профиль</a>
+            <a class="vk-menu-item" href="{{ url_for('feed.index') }}"><i class="fa-regular fa-newspaper"></i> Лента</a>
+            <a class="vk-menu-item active" href="{{ url_for('main.music') }}"><i class="fa-solid fa-music"></i> Музыка</a>
+            <a class="vk-menu-item" href="{{ url_for('main.messages') }}"><i class="fa-regular fa-comments"></i> Сообщения</a>
+            <a class="vk-menu-item" href="{{ url_for('main.search') }}"><i class="fa-solid fa-magnifying-glass"></i> Поиск</a>
+            <a class="vk-menu-item" href="{{ url_for('main.settings') }}"><i class="fa-solid fa-sliders"></i> Настройки</a>
+        </nav>
+    </aside>
+
+    <section class="vk-main music-page-main">
+        <article class="panel glass music-hero-card">
+            <div class="music-hero-copy">
+                <div class="group-pill">Музыка</div>
+                <h1>{{ music_state.title }}</h1>
+                <p>{{ music_state.description }}</p>
+                <form class="music-search-form" action="{{ url_for('main.music') }}" method="GET">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" name="q" value="{{ music_query }}" placeholder="Найти трек или исполнителя">
+                    <button class="btn-primary" type="submit">Искать</button>
+                </form>
+            </div>
+        </article>
+
+        {% if music_state.message %}
+            <article class="panel glass music-status-card {% if music_state.fallback %}is-warning{% else %}is-danger{% endif %}">
+                <div class="music-status-copy">
+                    <strong>
+                        {% if music_state.fallback %}
+                            Apple Music временно недоступен
+                        {% else %}
+                            Музыка временно недоступна
+                        {% endif %}
+                    </strong>
+                    <p>{{ music_state.message }}</p>
+                </div>
+                <small>
+                    {% if music_state.fallback %}
+                        Пока источник не отвечает, Tayno показывает резервную локальную медиатеку.
+                    {% else %}
+                        Попробуй обновить страницу немного позже.
+                    {% endif %}
+                </small>
+            </article>
+        {% endif %}
+
+        <article class="panel glass music-library-card">
+            <div class="profile-section-head">
+                <div>
+                    <h3>{% if music_query %}Результаты поиска{% else %}Каталог{% endif %}</h3>
+                    <p class="muted">{{ music_tracks|length }} трек(ов) • источник: {{ music_state.provider_label }}</p>
+                </div>
+                <div class="media-tabs">
+                    <a class="media-tab {% if not music_query %}active{% endif %}" href="{{ url_for('main.music') }}"><i class="fa-solid fa-fire"></i> Хиты</a>
+                    <a class="media-tab {% if music_query %}active{% endif %}" href="{{ url_for('main.music', q=music_query) }}"><i class="fa-solid fa-wave-square"></i> Поиск</a>
+                </div>
+            </div>
+
+            <div class="music-list music-page-list">
+                {% for track in music_tracks %}
+                    <article class="music-row profile-track-row music-page-row">
+                        <div class="profile-track-main">
+                            {% if track.cover %}
+                                <img class="profile-track-cover" src="{{ track.cover }}" alt="cover">
+                            {% else %}
+                                <div class="player-cover profile-track-cover">{{ (track.title or 'T')[:1] }}</div>
+                            {% endif %}
+                            <div class="profile-track-meta">
+                                <strong>{{ track.title }}</strong>
+                                <small>{{ track.kind }}{% if track.duration %} • {{ track.duration }}{% endif %}</small>
+                            </div>
+                        </div>
+                        <div class="row-actions">
+                            <button
+                                type="button"
+                                class="tiny-btn"
+                                data-action="play-music-page-track"
+                                data-track='{{ track | tojson | forceescape }}'
+                            >
+                                <i class="fa-solid fa-play"></i> Слушать
+                            </button>
+                            <button
+                                type="button"
+                                class="tiny-btn"
+                                data-action="share-music-page-track"
+                                data-track='{{ track | tojson | forceescape }}'
+                            >
+                                <i class="fa-solid fa-share"></i> Переслать
+                            </button>
+                        </div>
+                    </article>
+                {% else %}
+                    <div class="profile-empty-state">
+                        <i class="fa-solid fa-music"></i>
+                        <p>Треки пока не загрузились. Обнови страницу позже или временно используй локальную медиатеку Tayno.</p>
+                    </div>
+                {% endfor %}
+            </div>
+        </article>
+    </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('[data-action="play-music-page-track"]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const track = JSON.parse(btn.getAttribute('data-track') || '{}');
+    if (!track?.src || !window.MaxApp?.player?.playTrack?.(track, true)) {
+      window.showGlassToast?.('Трек пока недоступен');
+    }
+  });
+});
+
+document.querySelectorAll('[data-action="share-music-page-track"]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const track = JSON.parse(btn.getAttribute('data-track') || '{}');
+    if (!track?.src || !window.MaxApp?.player?.shareTrack?.(track)) {
+      window.showGlassToast?.('Не удалось открыть пересылку трека');
+    }
+  });
+});
+</script>
+{% endblock %}

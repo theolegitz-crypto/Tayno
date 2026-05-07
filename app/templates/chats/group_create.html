@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block title %}Создать сообщество | Tayno{% endblock %}
+{% block content %}
+<section class="auth-shell">
+    <div class="auth-stage auth-stage-wide">
+        <article class="auth-copy glass">
+            <span class="auth-badge">Community launch</span>
+            <h1>Создайте сообщество в Tayno</h1>
+            <p class="auth-copy-text">
+                Отдельное пространство для команды, друзей, клуба или проекта: общий чат, приглашение по ссылке и понятная точка входа для новых участников.
+            </p>
+
+            <div class="auth-feature-grid">
+                <div class="auth-feature-card">
+                    <strong>Ясный старт</strong>
+                    <span>Название и описание сразу объяснят, о чем это сообщество и зачем в него вступать.</span>
+                </div>
+                <div class="auth-feature-card">
+                    <strong>Живой профиль</strong>
+                    <span>Аватар и аккуратная страница сообщества создают ощущение настоящего пространства, а не пустой группы.</span>
+                </div>
+                <div class="auth-feature-card">
+                    <strong>Приглашение в один клик</strong>
+                    <span>После создания можно сразу делиться invite-ссылкой и звать друзей внутрь без лишних шагов.</span>
+                </div>
+            </div>
+        </article>
+
+        <section class="auth-wrap glass">
+            <div class="auth-head">
+                <span class="auth-kicker">Groups</span>
+                <h2>Новое сообщество</h2>
+                <p>Заполните базовые поля, чтобы сообщество выглядело собранно уже с первого открытия.</p>
+            </div>
+
+            <form method="POST" enctype="multipart/form-data" class="auth-form-grid">
+                {{ form.hidden_tag() }}
+
+                <div class="field-shell field-span-2">
+                    <label class="field-label" for="{{ form.title.id }}">{{ form.title.label.text }}</label>
+                    {{ form.title(class_='field-input', placeholder='Например, Tayno Team') }}
+                    <div class="field-hint">Короткое и понятное название помогает быстро найти сообщество в поиске и профиле.</div>
+                    {% if form.title.errors %}
+                        <div class="field-errors">
+                            {% for error in form.title.errors %}<span>{{ error }}</span>{% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="field-shell field-span-2">
+                    <label class="field-label" for="{{ form.description.id }}">{{ form.description.label.text }}</label>
+                    {{ form.description(class_='field-input', rows='4', placeholder='Кратко опишите, для кого это сообщество и как здесь обычно общаются') }}
+                    <div class="field-hint">Пара живых предложений уже делает сообщество заметно менее сырым.</div>
+                    {% if form.description.errors %}
+                        <div class="field-errors">
+                            {% for error in form.description.errors %}<span>{{ error }}</span>{% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="field-shell field-span-2">
+                    <label class="field-label" for="{{ form.avatar.id }}">{{ form.avatar.label.text }}</label>
+                    {{ form.avatar(class_='field-input') }}
+                    <div class="field-hint">Лучше квадратный логотип или обложка без мелких деталей.</div>
+                    {% if form.avatar.errors %}
+                        <div class="field-errors">
+                            {% for error in form.avatar.errors %}<span>{{ error }}</span>{% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="auth-submit-row field-span-2">
+                    {{ form.submit(class_='btn-primary auth-submit') }}
+                    <p class="auth-submit-note">После создания можно сразу открыть чат сообщества и начать приглашать участников.</p>
+                </div>
+            </form>
+        </section>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,45 @@
+﻿{% extends 'base.html' %}
+{% block title %}Настройки | Tayno{% endblock %}
+{% block content %}
+<section class="panel glass settings-card">
+    <h1>Настройки</h1>
+    <form method="POST" class="settings-form">
+        {{ form.hidden_tag() }}
+
+        <div class="settings-row">
+            <div>
+                <div class="settings-title">Публичный профиль</div>
+                <div class="settings-sub">Другие пользователи смогут видеть ваш профиль в поиске.</div>
+            </div>
+            <label class="checkbox settings-check">{{ form.privacy_profile_public() }} <span>Вкл.</span></label>
+        </div>
+
+        <div class="settings-row">
+            <div>
+                <div class="settings-title">Тема интерфейса</div>
+                <div class="settings-sub">Выберите внешний вид приложения.</div>
+            </div>
+            <div class="settings-select">
+                <select name="appearance_theme">
+                    <option value="light" {% if (current_user.settings or {}).get('appearance_theme') == 'light' %}selected{% endif %}>Светлая</option>
+                    <option value="dark" {% if (current_user.settings or {}).get('appearance_theme') == 'dark' %}selected{% endif %}>Темная</option>
+                    <option value="black-white" {% if (current_user.settings or {}).get('appearance_theme') == 'black-white' %}selected{% endif %}>Черно-белая</option>
+                    <option value="white-black" {% if (current_user.settings or {}).get('appearance_theme') == 'white-black' %}selected{% endif %}>Бело-черная</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="settings-row">
+            <div>
+                <div class="settings-title">Уведомления</div>
+                <div class="settings-sub">Показывать уведомления о сообщениях и заявках.</div>
+            </div>
+            <label class="checkbox settings-check">{{ form.notifications_enabled() }} <span>Вкл.</span></label>
+        </div>
+
+        <div class="settings-actions">
+            {{ form.submit(class_='btn-primary') }}
+        </div>
+    </form>
+</section>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+{% block title %}Регистрация | Tayno{% endblock %}
+{% block content %}
+<section class="auth-shell">
+    <div class="auth-stage auth-stage-wide">
+        <article class="auth-copy glass">
+            <span class="auth-badge">Liquid glass messenger</span>
+            <h1>Создайте пространство в Tayno</h1>
+            <p class="auth-copy-text">
+                Прозрачные чаты, живая лента, музыка и профиль в одном мягком интерфейсе без визуального шума.
+            </p>
+            <div class="auth-feature-grid">
+                <div class="auth-feature-card">
+                    <strong>Чаты и группы</strong>
+                    <span>Быстрый старт и чистый ритм общения.</span>
+                </div>
+                <div class="auth-feature-card">
+                    <strong>Музыка и медиа</strong>
+                    <span>Треки, вложения и шеринг без перегруза.</span>
+                </div>
+                <div class="auth-feature-card">
+                    <strong>Лента и профиль</strong>
+                    <span>Один аккаунт для общения и контента.</span>
+                </div>
+            </div>
+        </article>
+
+        <section class="auth-wrap glass">
+            <div class="auth-head">
+                <span class="auth-kicker">Tayno ID</span>
+                <h2>Регистрация</h2>
+                <p>Заполните несколько полей и можно сразу входить в приложение.</p>
+            </div>
+
+            <form method="POST" class="auth-form-grid">
+                {{ form.hidden_tag() }}
+
+                <div class="field-shell field-span-2">
+                    <label class="field-label" for="{{ form.full_name.id }}">{{ form.full_name.label.text }}</label>
+                    {{ form.full_name(class_='field-input', placeholder='Например, Анна Смирнова', autocomplete='name') }}
+                    <div class="field-hint">Это имя будет видно в профиле и чатах.</div>
+                    {% if form.full_name.errors %}
+                        <div class="field-errors">
+                            {% for error in form.full_name.errors %}<span>{{ error }}</span>{% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="field-shell">
+                    <label class="field-label" for="{{ form.username.id }}">{{ form.username.label.text }}</label>
+                    {{ form.username(class_='field-input', placeholder='tayno.user', autocomplete='username') }}
+                    {% if form.username.errors %}
+                        <div class="field-errors">
+                            {% for error in form.username.errors %}<span>{{ error }}</span>{% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="field-shell">
+                    <label class="field-label" for="{{ form.email.id }}">{{ form.email.label.text }}</label>
+                    {{ form.email(class_='field-input', placeholder='you@tayno.app', autocomplete='email', type='email') }}
+                    {% if form.email.errors %}
+                        <div class="field-errors">
+                            {% for error in form.email.errors %}<span>{{ error }}</span>{% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="field-shell">
+                    <label class="field-label" for="{{ form.password.id }}">{{ form.password.label.text }}</label>
+                    {{ form.password(class_='field-input', placeholder='Минимум 8 символов', autocomplete='new-password') }}
+                    <div class="field-hint">Лучше использовать длинный пароль с цифрами и символами.</div>
+                    {% if form.password.errors %}
+                        <div class="field-errors">
+                            {% for error in form.password.errors %}<span>{{ error }}</span>{% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="field-shell">
+                    <label class="field-label" for="{{ form.confirm_password.id }}">{{ form.confirm_password.label.text }}</label>
+                    {{ form.confirm_password(class_='field-input', placeholder='Повторите пароль', autocomplete='new-password') }}
+                    {% if form.confirm_password.errors %}
+                        <div class="field-errors">
+                            {% for error in form.confirm_password.errors %}<span>{{ error }}</span>{% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="auth-submit-row field-span-2">
+                    {{ form.submit(class_='btn-primary auth-submit') }}
+                    <p class="auth-submit-note">После регистрации можно сразу войти в Tayno.</p>
+                </div>
+            </form>
+
+            <div class="auth-links auth-links-row">
+                <span>Уже есть аккаунт?</span>
+                <a href="{{ url_for('auth.login') }}">Войти</a>
+            </div>
+        </section>
+    </div>
+</section>
+{% endblock %}

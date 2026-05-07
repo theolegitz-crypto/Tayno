@@ -1,0 +1,16 @@
+﻿{% extends 'base.html' %}
+{% block title %}Профиль | Tayno{% endblock %}
+{% block content %}
+<section class="panel glass profile-card">
+    <h1>Редактирование профиля</h1>
+    <form method="POST" enctype="multipart/form-data">
+        {{ form.hidden_tag() }}
+        <label>{{ form.full_name.label }} {{ form.full_name() }}</label>
+        <label>{{ form.status.label }} {{ form.status() }}</label>
+        <label>{{ form.bio.label }} {{ form.bio(rows=4) }}</label>
+        <label>{{ form.avatar.label }} {{ form.avatar() }}</label>
+        {{ form.submit(class_='btn-primary') }}
+    </form>
+</section>
+{% endblock %}
+

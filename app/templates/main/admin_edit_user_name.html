@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Изменить имя | Tayno{% endblock %}
+{% block content %}
+<section class="panel glass profile-card">
+    <h1>Редактирование имени профиля</h1>
+    <p class="muted">Администратор Tayno может изменить отображаемое имя пользователя.</p>
+    <form method="POST">
+        {{ form.hidden_tag() }}
+        <label>{{ form.full_name.label }} {{ form.full_name() }}</label>
+        <div class="row-actions">
+            {{ form.submit(class_='btn-primary') }}
+            <a class="btn-secondary" href="{{ url_for('main.user_profile', user_id=target_user.id) }}">Назад к профилю</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

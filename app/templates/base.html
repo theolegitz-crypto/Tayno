@@ -1,0 +1,146 @@
+﻿<!doctype html>
+<html lang="ru" dir="ltr" class="vkui" data-theme="{{ current_user.settings.get('appearance_theme', 'light') if current_user.is_authenticated and current_user.settings else 'light' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{% block title %}Мессенджер Tayno{% endblock %}</title>
+    <style>
+        html, body { background-color: #eef4fb; }
+        html[data-theme='dark'], html[data-theme='dark'] body { background-color: #0d1626; }
+        html[data-theme='black-white'], html[data-theme='black-white'] body { background-color: #efefec; }
+        html[data-theme='white-black'], html[data-theme='white-black'] body { background-color: #080808; }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://js-cdn.music.apple.com/musickit/v3/musickit.js"></script>
+</head>
+<body class="max-page" data-user-id="{{ current_user.id if current_user.is_authenticated else '' }}" data-is-admin="{{ '1' if current_user.is_authenticated and current_user.is_admin else '0' }}">
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
+    <div class="vkui__root">
+        <div class="vkuiAppRoot max-app-root">
+            <header class="topbar glass">
+                <a class="brand" href="{{ url_for('main.messages') }}" aria-label="Tayno">
+                    <img class="brand-logo" src="{{ url_for('static', filename='img/tayno-logo-clean.png') }}" alt="Tayno">
+                </a>
+                {% if current_user.is_authenticated %}
+                    <form class="search-inline" id="top-search-form" action="{{ url_for('main.search') }}" method="GET" autocomplete="off">
+                        <input type="text" id="top-search-input" name="q" placeholder="Поиск">
+                        <button type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
+                        <div class="top-search-suggest glass" id="top-search-suggest" hidden>
+                            <div class="top-search-section" id="top-search-users"></div>
+                            <div class="top-search-section" id="top-search-groups"></div>
+                        </div>
+                    </form>
+                    <div class="top-player glass" id="top-player" data-playlist='{{ max_audio_playlist | tojson }}'>
+                        <button type="button" class="player-btn" id="player-prev" aria-label="Предыдущий трек"><i class="fa-solid fa-backward-step"></i></button>
+                        <button type="button" class="player-btn" id="player-toggle" aria-label="Воспроизвести"><i class="fa-solid fa-play"></i></button>
+                        <button type="button" class="player-btn" id="player-next" aria-label="Следующий трек"><i class="fa-solid fa-forward-step"></i></button>
+                        <div class="player-main">
+                            <button type="button" class="player-track-btn" id="player-library-toggle" aria-label="Открыть список треков">
+                                <span class="player-track" id="player-track">Tayno Radio — загрузка…</span>
+                                <i class="fa-solid fa-chevron-down"></i>
+                            </button>
+                            <div class="player-progress-wrap">
+                                <span class="player-time" id="player-current">0:00</span>
+                                <input id="player-progress" class="player-progress" type="range" min="0" max="100" value="0" step="1" aria-label="Прогресс трека">
+                                <span class="player-time" id="player-duration">0:00</span>
+                            </div>
+                        </div>
+                        <div class="player-volume-wrap">
+                            <button type="button" class="player-btn player-volume-btn" id="player-mute" aria-label="Выключить звук"><i class="fa-solid fa-volume-high"></i></button>
+                            <input id="player-volume" class="player-volume" type="range" min="0" max="100" value="80" step="1" aria-label="Громкость">
+                        </div>
+                        <audio id="player-audio" preload="metadata"></audio>
+                        <div class="player-library glass" id="player-library" hidden>
+                            <div class="player-library-head">
+                                <strong>Треки</strong>
+                                <div class="player-library-head-actions">
+                                    <small id="player-library-count">0</small>
+                                    <button type="button" class="player-library-close" id="player-library-close" aria-label="Закрыть список треков">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="player-library-list" id="player-library-list"></div>
+                            <div class="player-playlists">
+                                <div class="player-library-head">
+                                    <strong>Плейлисты</strong>
+                                    <small id="player-playlist-count">0</small>
+                                </div>
+                                <div class="player-playlist-actions">
+                                    <input type="text" id="player-playlist-name" placeholder="Название плейлиста">
+                                    <button type="button" class="tiny-btn" id="player-playlist-create">Создать из выбранных</button>
+                                </div>
+                                <div class="player-playlist-list" id="player-playlist-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <a class="top-user-chip" href="{{ url_for('main.profile') }}">
+                        <img class="top-user-avatar" src="{{ url_for('static', filename='uploads/' ~ (current_user.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                        <span class="top-user-name">{{ current_user.full_name }}</span>
+                    </a>
+                    <nav>
+                        <a href="{{ url_for('auth.logout') }}"><i class="fa-solid fa-right-from-bracket"></i> Выход</a>
+                    </nav>
+                {% endif %}
+            </header>
+
+            <main class="container">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        <div class="flash-stack">
+                            {% for category, message in messages %}
+                                <div class="flash {{ category }}">{{ message }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endwith %}
+
+                {% block content %}{% endblock %}
+            </main>
+
+            <footer class="container page-footer">
+                <a href="{{ url_for('main.info_page', slug='about') }}">Tayno © 2026</a>
+                <a href="{{ url_for('main.info_page', slug='terms') }}">Условия</a>
+                <a href="{{ url_for('main.info_page', slug='privacy') }}">Конфиденциальность</a>
+                <a href="{{ url_for('main.info_page', slug='developers') }}">Разработчикам</a>
+                <a href="{{ url_for('main.info_page', slug='english') }}">English</a>
+            </footer>
+            <div class="track-share-modal" id="track-share-modal" hidden>
+                <div class="track-share-card glass">
+                    <div class="track-share-head">
+                        <div>
+                            <div class="track-share-title">Переслать трек</div>
+                            <div class="track-share-sub" id="track-share-track-name">Трек не выбран</div>
+                        </div>
+                        <button type="button" class="player-library-close" id="track-share-close" aria-label="Закрыть">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div class="track-share-list" id="track-share-list"></div>
+                    <div class="track-share-actions">
+                        <button type="button" class="btn-secondary" id="track-share-cancel">Закрыть</button>
+                        <button type="button" class="btn-primary" id="track-share-send">Отправить</button>
+                    </div>
+                </div>
+            </div>
+            <div id="react-spa-root" hidden></div>
+        </div>
+    </div>
+
+    <script>
+        window.TaynoAppleMusic = {{ apple_music_config | tojson }};
+    </script>
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
+

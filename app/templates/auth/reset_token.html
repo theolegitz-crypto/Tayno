@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}Новый пароль | Tayno{% endblock %}
+{% block content %}
+<section class="auth-shell">
+    <div class="auth-stage">
+        <article class="auth-copy glass">
+            <span class="auth-badge">New password</span>
+            <h1>Обновите пароль</h1>
+            <p class="auth-copy-text">Сделайте пароль длиннее и сложнее, чтобы защитить свой аккаунт в Tayno.</p>
+        </article>
+
+        <section class="auth-wrap glass">
+            <div class="auth-head">
+                <span class="auth-kicker">Secure access</span>
+                <h2>Новый пароль</h2>
+                <p>После сохранения можно будет войти с новым паролем.</p>
+            </div>
+
+            <form method="POST" class="auth-form-grid auth-form-single">
+                {{ form.hidden_tag() }}
+
+                <div class="field-shell field-span-2">
+                    <label class="field-label" for="{{ form.password.id }}">{{ form.password.label.text }}</label>
+                    {{ form.password(class_='field-input', placeholder='Введите новый пароль', autocomplete='new-password') }}
+                    {% if form.password.errors %}
+                        <div class="field-errors">
+                            {% for error in form.password.errors %}<span>{{ error }}</span>{% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="field-shell field-span-2">
+                    <label class="field-label" for="{{ form.confirm_password.id }}">{{ form.confirm_password.label.text }}</label>
+                    {{ form.confirm_password(class_='field-input', placeholder='Повторите пароль', autocomplete='new-password') }}
+                    {% if form.confirm_password.errors %}
+                        <div class="field-errors">
+                            {% for error in form.confirm_password.errors %}<span>{{ error }}</span>{% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="auth-submit-row field-span-2">
+                    {{ form.submit(class_='btn-primary auth-submit') }}
+                </div>
+            </form>
+        </section>
+    </div>
+</section>
+{% endblock %}

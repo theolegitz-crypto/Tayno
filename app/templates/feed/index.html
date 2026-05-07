@@ -1,0 +1,938 @@
+{% extends 'base.html' %}
+{% block title %}Лента | Tayno{% endblock %}
+{% block content %}
+<div class="vk-shell feed-shell">
+    <aside class="panel glass vk-left">
+        <nav class="vk-menu">
+            <a class="vk-menu-item" href="{{ url_for('main.profile') }}"><i class="fa-regular fa-user"></i> Профиль</a>
+            <a class="vk-menu-item active" href="{{ url_for('feed.index') }}"><i class="fa-regular fa-newspaper"></i> Лента</a>
+            <a class="vk-menu-item" href="{{ url_for('main.music') }}"><i class="fa-solid fa-music"></i> Музыка</a>
+            <a class="vk-menu-item" href="{{ url_for('main.messages') }}"><i class="fa-regular fa-comments"></i> Сообщения</a>
+            <a class="vk-menu-item" href="{{ url_for('main.search') }}"><i class="fa-solid fa-magnifying-glass"></i> Поиск</a>
+            <a class="vk-menu-item" href="{{ url_for('main.settings') }}"><i class="fa-solid fa-sliders"></i> Настройки</a>
+        </nav>
+    </aside>
+
+    <section class="vk-main feed-main">
+        <article class="panel glass feed-hero-card">
+            <div class="feed-hero-copy">
+                <h1>{{ feed_view_meta.title }}</h1>
+                <p class="feed-hero-subtitle">{{ feed_view_meta.description }}</p>
+            </div>
+            <div class="feed-hero-actions">
+                <button type="button" class="btn-primary" data-story-create-open="1">
+                    <i class="fa-solid fa-circle-plus"></i> Добавить историю
+                </button>
+                <a class="tiny-btn feed-ghost-action" href="{{ url_for('chats.create_group') }}">
+                    <i class="fa-solid fa-users"></i> Создать сообщество
+                </a>
+            </div>
+        </article>
+
+        <section class="panel glass feed-stories" id="feed-stories">
+            <button class="feed-story-card story-create" type="button" data-story-create-open="1">
+                <span class="feed-story-back feed-story-back-create">
+                    <span class="feed-story-icon"><i class="fa-solid fa-plus"></i></span>
+                </span>
+                <span class="feed-story-copy">
+                    <strong>Новая история</strong>
+                    <small>Фото или видео на 24 часа</small>
+                </span>
+            </button>
+
+            <a class="feed-story-card {% if feed_view == 'interesting' %}is-active{% endif %}" href="{{ url_for('feed.index', view='interesting') }}">
+                <span class="feed-story-back tone-1"></span>
+                <span class="feed-story-copy">
+                    <strong>Интересное</strong>
+                    <small>Самые заметные посты</small>
+                </span>
+            </a>
+
+            <a class="feed-story-card {% if feed_view == 'trending' %}is-active{% endif %}" href="{{ url_for('feed.index', view='trending') }}">
+                <span class="feed-story-back tone-2"></span>
+                <span class="feed-story-copy">
+                    <strong>Тренды</strong>
+                    <small>Публикации с активным обсуждением</small>
+                </span>
+            </a>
+
+            <a class="feed-story-card {% if feed_view == 'photos' %}is-active{% endif %}" href="{{ url_for('feed.index', view='photos') }}">
+                <span class="feed-story-back tone-3"></span>
+                <span class="feed-story-copy">
+                    <strong>Фото</strong>
+                    <small>Только посты с изображениями</small>
+                </span>
+            </a>
+
+            {% for story in stories_payload %}
+                <button
+                    class="feed-story-card story-media-card{% if story.mediaType == 'video' %} is-video{% endif %}"
+                    type="button"
+                    data-story-card-index="{{ loop.index0 }}"
+                >
+                    <span
+                        class="feed-story-back{% if story.mediaType == 'video' %} feed-story-video-back{% endif %}"
+                        {% if story.mediaType == 'image' %}
+                            style="background-image: linear-gradient(180deg, rgba(8, 10, 14, 0.14), rgba(8, 10, 14, 0.62)), url('{{ story.mediaUrl }}'); background-size: cover; background-position: center;"
+                        {% endif %}
+                    ></span>
+                    <span class="feed-story-user">
+                        <img src="{{ story.authorAvatar }}" alt="avatar">
+                        <span>{{ story.author }}</span>
+                    </span>
+                    {% if story.mediaType == 'video' %}
+                        <span class="feed-story-badge"><i class="fa-solid fa-play"></i> Видео</span>
+                    {% endif %}
+                    <span class="feed-story-copy">
+                        <strong>{{ story.previewText }}</strong>
+                        <small>{{ story.time }}</small>
+                    </span>
+                    <span class="feed-story-stats">
+                        <span><i class="fa-regular fa-heart"></i> <em data-story-card-likes>{{ story.likesCount }}</em></span>
+                        <span><i class="fa-regular fa-comment"></i> <em data-story-card-replies>{{ story.repliesCount }}</em></span>
+                    </span>
+                </button>
+            {% endfor %}
+        </section>
+
+        <article class="panel glass feed-compose-card" id="feed-compose">
+            <form method="POST" enctype="multipart/form-data" class="inline-post-create feed-compose-form">
+                {{ form.hidden_tag() }}
+                <div class="feed-compose-top">
+                    <img class="friend-avatar" src="{{ url_for('static', filename='uploads/' ~ (current_user.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                    {{ form.body(placeholder='Что у вас нового?', rows=2) }}
+                </div>
+                <div class="feed-compose-actions">
+                    <div class="feed-compose-file">
+                        {{ form.image(id='feed-image-input', class_='feed-image-input', data_no_enhance='1') }}
+                        <label for="feed-image-input" class="tiny-btn" aria-label="Добавить фото"><i class="fa-regular fa-image"></i></label>
+                    </div>
+                    {{ form.submit(class_='btn-primary') }}
+                </div>
+            </form>
+        </article>
+
+        <section class="feed-list feed-list-vk">
+            {% for post in posts %}
+                <article class="panel glass post-item feed-post-card">
+                    <header class="profile-post-head">
+                        <a href="{{ url_for('main.user_profile', user_id=post.author.id) }}">
+                            <img class="friend-avatar" src="{{ url_for('static', filename='uploads/' ~ (post.author.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                        </a>
+                        <div class="profile-post-meta">
+                            <a class="profile-post-author" href="{{ url_for('main.user_profile', user_id=post.author.id) }}">{{ post.author.full_name }}</a>
+                            <small class="muted">{{ post.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                        </div>
+                    </header>
+
+                    {% if post.body %}
+                        <div class="post-body-wrap" data-post-body-wrap>
+                            <p class="profile-post-body post-collapsible" data-post-body>{{ post.body }}</p>
+                            <button type="button" class="post-expand-btn" data-action="toggle-post-body" hidden>Показать полностью</button>
+                        </div>
+                    {% endif %}
+
+                    {% if post.image %}
+                        <img src="{{ url_for('static', filename='uploads/' ~ post.image) }}" alt="post-image" class="post-image">
+                    {% endif %}
+
+                    <div class="row-actions profile-post-actions">
+                        {% set liked_by_me = (post.likes | selectattr('user_id', 'equalto', current_user.id) | list | length) > 0 %}
+                        <form method="POST" action="{{ url_for('feed.like', post_id=post.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="tiny-btn post-action-btn{% if liked_by_me %} liked{% endif %}" type="submit" aria-label="Лайк">
+                                <i class="{% if liked_by_me %}fa-solid{% else %}fa-regular{% endif %} fa-heart"></i>
+                                <span>{{ post.likes|length }}</span>
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ url_for('feed.repost', post_id=post.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="tiny-btn post-action-btn" type="submit" aria-label="Репост">
+                                <i class="fa-solid fa-retweet"></i>
+                            </button>
+                        </form>
+                        {% if current_user.is_admin or post.author_id == current_user.id %}
+                            <form method="POST" action="{{ url_for('feed.delete', post_id=post.id) }}" onsubmit="return confirm('Удалить пост?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="tiny-btn post-action-btn danger" type="submit" aria-label="Удалить пост">
+                                    <i class="fa-regular fa-trash-can"></i>
+                                </button>
+                            </form>
+                        {% endif %}
+                        <span class="post-comments-chip"><i class="fa-regular fa-comments"></i> {{ post.comments|length }}</span>
+                    </div>
+
+                    <form method="POST" action="{{ url_for('feed.comment', post_id=post.id) }}" class="profile-comment-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="text" name="body" placeholder="Комментарий..." required>
+                        <button class="tiny-btn" type="submit">Отправить</button>
+                    </form>
+
+                    <div class="profile-comments">
+                        {% for comment in post.comments | selectattr('parent_id', 'none') | sort(attribute='created_at') %}
+                            <div class="profile-comment">
+                                <a href="{{ url_for('main.user_profile', user_id=comment.author.id) }}">
+                                    <img class="friend-avatar" src="{{ url_for('static', filename='uploads/' ~ (comment.author.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                                </a>
+                                <div class="profile-comment-main">
+                                    <div class="profile-comment-top">
+                                        <a class="profile-post-author" href="{{ url_for('main.user_profile', user_id=comment.author.id) }}">{{ comment.author.full_name }}</a>
+                                        <small class="muted">{{ comment.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                    </div>
+                                    <div class="profile-comment-text">{{ comment.body }}</div>
+                                    <div class="row-actions">
+                                        {% set comment_liked_by_me = comment.id in liked_comment_ids %}
+                                        <form method="POST" action="{{ url_for('feed.like_comment', comment_id=comment.id) }}">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button class="tiny-btn comment-like-btn{% if comment_liked_by_me %} liked{% endif %}" type="submit">
+                                                <i class="{% if comment_liked_by_me %}fa-solid{% else %}fa-regular{% endif %} fa-heart"></i> {{ comment.likes|length }}
+                                            </button>
+                                        </form>
+                                        {% if current_user.is_admin or comment.author_id == current_user.id %}
+                                            <form method="POST" action="{{ url_for('feed.delete_comment', comment_id=comment.id) }}" onsubmit="return confirm('Удалить комментарий?');">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <button class="tiny-btn danger" type="submit">
+                                                    <i class="fa-regular fa-trash-can"></i>
+                                                </button>
+                                            </form>
+                                        {% endif %}
+                                        <button type="button" class="tiny-btn" data-action="toggle-reply-form" data-target-id="reply-form-{{ comment.id }}">
+                                            Ответить
+                                        </button>
+                                    </div>
+
+                                    <form id="reply-form-{{ comment.id }}" method="POST" action="{{ url_for('feed.comment', post_id=post.id) }}" class="profile-comment-form profile-reply-form" hidden>
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="parent_comment_id" value="{{ comment.id }}">
+                                        <input type="text" name="body" placeholder="Ваш ответ..." required>
+                                        <button class="tiny-btn" type="submit">Отправить</button>
+                                    </form>
+
+                                    {% set replies = post.comments | selectattr('parent_id', 'equalto', comment.id) | sort(attribute='created_at') | list %}
+                                    {% if replies %}
+                                        <div class="comment-replies">
+                                            {% for reply in replies %}
+                                                <div class="profile-comment reply-comment">
+                                                    <a href="{{ url_for('main.user_profile', user_id=reply.author.id) }}">
+                                                        <img class="friend-avatar" src="{{ url_for('static', filename='uploads/' ~ (reply.author.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                                                    </a>
+                                                    <div class="profile-comment-main">
+                                                        <div class="profile-comment-top">
+                                                            <a class="profile-post-author" href="{{ url_for('main.user_profile', user_id=reply.author.id) }}">{{ reply.author.full_name }}</a>
+                                                            <small class="muted">{{ reply.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                                        </div>
+                                                        <div class="profile-comment-text">{{ reply.body }}</div>
+                                                        <div class="row-actions">
+                                                            {% set reply_liked_by_me = reply.id in liked_comment_ids %}
+                                                            <form method="POST" action="{{ url_for('feed.like_comment', comment_id=reply.id) }}">
+                                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                                <button class="tiny-btn comment-like-btn{% if reply_liked_by_me %} liked{% endif %}" type="submit">
+                                                                    <i class="{% if reply_liked_by_me %}fa-solid{% else %}fa-regular{% endif %} fa-heart"></i> {{ reply.likes|length }}
+                                                                </button>
+                                                            </form>
+                                                            {% if current_user.is_admin or reply.author_id == current_user.id %}
+                                                                <form method="POST" action="{{ url_for('feed.delete_comment', comment_id=reply.id) }}" onsubmit="return confirm('Удалить комментарий?');">
+                                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                                    <button class="tiny-btn danger" type="submit">
+                                                                        <i class="fa-regular fa-trash-can"></i>
+                                                                    </button>
+                                                                </form>
+                                                            {% endif %}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% else %}
+                            <div class="empty-note">Комментариев пока нет.</div>
+                        {% endfor %}
+                    </div>
+                </article>
+            {% else %}
+                <article class="panel glass post-item feed-empty-card">
+                    <div class="post-stub-empty">
+                        <div>
+                            <i class="fa-regular fa-newspaper"></i>
+                            <p>{{ feed_view_meta.empty_message }}</p>
+                        </div>
+                    </div>
+                </article>
+            {% endfor %}
+        </section>
+    </section>
+
+    <aside class="vk-right feed-right">
+        <article class="panel glass widget feed-side-cta">
+            <div class="feed-widget-head">
+                <h3>Истории</h3>
+                <span class="feed-side-chip">24ч</span>
+            </div>
+            <p class="feed-widget-note">Публикуйте вертикальные фото и видео. История исчезнет через сутки, а друзья смогут реагировать и отвечать прямо внутри просмотра.</p>
+            <button type="button" class="btn-primary" data-story-create-open="1">Добавить историю</button>
+        </article>
+
+        <article class="panel glass widget feed-filter-card">
+            <div class="feed-widget-head">
+                <h3>Разделы</h3>
+            </div>
+            <ul class="feed-filter-list">
+                <li><a class="feed-filter-btn {% if feed_view == 'all' %}active{% endif %}" href="{{ url_for('feed.index', view='all') }}"><i class="fa-regular fa-newspaper"></i> Лента</a></li>
+                <li><a class="feed-filter-btn {% if feed_view == 'photos' %}active{% endif %}" href="{{ url_for('feed.index', view='photos') }}"><i class="fa-regular fa-image"></i> Фотографии</a></li>
+                <li><a class="feed-filter-btn {% if feed_view == 'friends' %}active{% endif %}" href="{{ url_for('feed.index', view='friends') }}"><i class="fa-regular fa-user"></i> Друзья</a></li>
+                <li><a class="feed-filter-btn {% if feed_view == 'interesting' %}active{% endif %}" href="{{ url_for('feed.index', view='interesting') }}"><i class="fa-regular fa-star"></i> Интересное</a></li>
+                <li><a class="feed-filter-btn {% if feed_view == 'trending' %}active{% endif %}" href="{{ url_for('feed.index', view='trending') }}"><i class="fa-solid fa-fire"></i> Тренды</a></li>
+                <li><a class="feed-filter-btn {% if feed_view == 'reactions' %}active{% endif %}" href="{{ url_for('feed.index', view='reactions') }}"><i class="fa-regular fa-heart"></i> Реакции</a></li>
+            </ul>
+        </article>
+
+        <article class="panel glass widget">
+            <div class="feed-widget-head">
+                <h3>Сообщества</h3>
+                <a class="btn-secondary feed-widget-action" href="{{ url_for('chats.create_group') }}">Создать</a>
+            </div>
+            <div class="search-entity-list">
+                {% for group in groups %}
+                    <article class="search-entity-row">
+                        <a class="search-entity-avatar" href="{{ url_for('main.group_profile', group_id=group.id) }}">
+                            <img src="{{ url_for('static', filename='uploads/' ~ (group.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                        </a>
+                        <div class="search-entity-meta">
+                            <a class="search-entity-title" href="{{ url_for('main.group_profile', group_id=group.id) }}">{{ group.title or ('Группа #' ~ group.id) }}</a>
+                            <div class="muted">Участников: {{ group.members|length }}</div>
+                        </div>
+                        <div class="search-entity-actions">
+                            <a class="tiny-btn" href="{{ url_for('main.group_profile', group_id=group.id) }}"><i class="fa-regular fa-eye"></i></a>
+                            {% if group.id in group_membership_set %}
+                                <a class="tiny-btn" href="{{ url_for('main.messages', chat_id=group.id) }}"><i class="fa-regular fa-comments"></i></a>
+                            {% elif group.invite_code %}
+                                <a class="tiny-btn" href="{{ url_for('chats.join_by_invite', invite_code=group.invite_code) }}"><i class="fa-solid fa-user-plus"></i></a>
+                            {% endif %}
+                        </div>
+                    </article>
+                {% else %}
+                    <div class="empty-note">Пока нет сообществ. Начните с создания своего.</div>
+                {% endfor %}
+            </div>
+        </article>
+    </aside>
+</div>
+
+<div class="track-share-modal" id="story-create-modal" hidden>
+    <div class="track-share-card glass story-modal-card">
+        <div class="track-share-head">
+            <div>
+                <div class="track-share-title">Новая история</div>
+                <div class="track-share-sub">Загрузите вертикальное фото или видео и добавьте короткую подпись.</div>
+            </div>
+            <button type="button" class="player-library-close" id="story-create-close" aria-label="Закрыть">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <form method="POST" action="{{ url_for('feed.create_story') }}" enctype="multipart/form-data" class="story-form">
+            {{ story_form.hidden_tag() }}
+            <label class="field-shell">
+                <span class="field-label">Подпись</span>
+                {{ story_form.caption(class_='field-input', placeholder='Что происходит?', maxlength='255') }}
+            </label>
+            <label class="field-shell">
+                <span class="field-label">Фото или видео</span>
+                {{ story_form.media(class_='field-input', data_no_enhance='1', accept='image/*,video/mp4,video/webm,video/quicktime,video/x-m4v') }}
+            </label>
+            <div class="track-share-actions">
+                <button type="button" class="btn-secondary" id="story-create-cancel">Отмена</button>
+                {{ story_form.submit(class_='btn-primary') }}
+            </div>
+        </form>
+    </div>
+</div>
+
+<div
+    class="track-share-modal story-view-modal"
+    id="story-view-modal"
+    data-like-template="{{ url_for('feed.like_story', story_id=0) }}"
+    data-reply-template="{{ url_for('feed.reply_story', story_id=0) }}"
+    data-repost-template="{{ url_for('feed.repost_story', story_id=0) }}"
+    data-delete-template="{{ url_for('feed.delete_story', story_id=0) }}"
+    hidden
+>
+    <div class="track-share-card glass story-view-card">
+        <div class="story-view-progress" id="story-view-progress"></div>
+        <div class="story-view-top">
+            <div class="story-view-author-wrap">
+                <img id="story-view-avatar" class="story-view-avatar" src="{{ url_for('static', filename='uploads/default-avatar.svg') }}" alt="avatar">
+                <div class="story-view-author-copy">
+                    <div class="track-share-title" id="story-view-author">История</div>
+                    <div class="track-share-sub" id="story-view-time">Сейчас</div>
+                </div>
+            </div>
+            <div class="story-view-top-actions">
+                <button type="button" class="player-library-close story-view-delete-btn" id="story-view-delete" aria-label="Удалить историю" hidden>
+                    <i class="fa-regular fa-trash-can"></i>
+                </button>
+                <button type="button" class="player-library-close story-view-close-btn" id="story-view-close" aria-label="Закрыть">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="story-view-body">
+            <button type="button" class="story-view-nav story-view-nav-prev" id="story-view-prev" aria-label="Предыдущая история"></button>
+            <div class="story-view-media-shell">
+                <img id="story-view-image" class="story-view-image" src="" alt="story image" hidden>
+                <video id="story-view-video" class="story-view-video" playsinline preload="metadata" hidden></video>
+            </div>
+            <button type="button" class="story-view-nav story-view-nav-next" id="story-view-next" aria-label="Следующая история"></button>
+
+            <div class="story-view-bottom">
+                <div class="story-view-caption-block">
+                    <div class="story-view-caption" id="story-view-caption">Без подписи</div>
+                    <div class="story-view-replies" id="story-view-replies"></div>
+                </div>
+
+                <div class="story-view-compose">
+                    <form class="story-reply-form-inline" id="story-reply-form" novalidate>
+                        <input type="text" id="story-reply-input" maxlength="500" placeholder="Оставить комментарий...">
+                        <button type="submit" class="story-send-btn" aria-label="Отправить комментарий">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </form>
+                    <div class="story-view-action-row">
+                        <button type="button" class="story-action-btn" id="story-like-btn" aria-label="Лайкнуть историю">
+                            <i class="fa-regular fa-heart"></i>
+                            <span id="story-like-count">0</span>
+                        </button>
+                        <button type="button" class="story-action-btn" id="story-repost-btn" aria-label="Репостнуть историю">
+                            <i class="fa-solid fa-retweet"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="story-view-feedback" id="story-view-feedback" aria-live="polite"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="application/json" id="story-payload">{{ stories_payload | tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+(() => {
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+  const createModal = document.getElementById('story-create-modal');
+  const createClose = document.getElementById('story-create-close');
+  const createCancel = document.getElementById('story-create-cancel');
+  const createOpenButtons = document.querySelectorAll('[data-story-create-open="1"]');
+  const storyPayloadElement = document.getElementById('story-payload');
+  let storyCards = Array.from(document.querySelectorAll('[data-story-card-index]'));
+  const stories = (() => {
+    try {
+      return JSON.parse(storyPayloadElement?.textContent || '[]');
+    } catch (error) {
+      return [];
+    }
+  })();
+
+  const viewModal = document.getElementById('story-view-modal');
+  const viewImage = document.getElementById('story-view-image');
+  const viewVideo = document.getElementById('story-view-video');
+  const viewAvatar = document.getElementById('story-view-avatar');
+  const viewAuthor = document.getElementById('story-view-author');
+  const viewTime = document.getElementById('story-view-time');
+  const viewCaption = document.getElementById('story-view-caption');
+  const viewReplies = document.getElementById('story-view-replies');
+  const viewClose = document.getElementById('story-view-close');
+  const viewDelete = document.getElementById('story-view-delete');
+  const viewPrev = document.getElementById('story-view-prev');
+  const viewNext = document.getElementById('story-view-next');
+  const viewProgress = document.getElementById('story-view-progress');
+  const viewFeedback = document.getElementById('story-view-feedback');
+  const replyForm = document.getElementById('story-reply-form');
+  const replyInput = document.getElementById('story-reply-input');
+  const likeButton = document.getElementById('story-like-btn');
+  const likeCount = document.getElementById('story-like-count');
+  const repostButton = document.getElementById('story-repost-btn');
+
+  const IMAGE_STORY_DURATION = 6000;
+  const MIN_VIDEO_DURATION = 5000;
+  const MAX_VIDEO_DURATION = 30000;
+
+  let activeStoryIndex = -1;
+  let storyTimer = null;
+  let storyAnimationFrame = null;
+  let storyStartedAt = 0;
+  let currentDurationMs = IMAGE_STORY_DURATION;
+  let feedbackTimer = null;
+  let storyCloseTimer = null;
+  let storyViewAnimating = false;
+  let storyActionPending = false;
+
+  const openCreate = () => createModal?.removeAttribute('hidden');
+  const closeCreate = () => createModal?.setAttribute('hidden', '');
+
+  const getActiveStory = () => stories[activeStoryIndex] || null;
+  const storyRoute = (template, storyId) => template.replace('/0/', `/${storyId}/`);
+
+  const syncStoryCardIndexes = () => {
+    storyCards.forEach((card, index) => {
+      card.setAttribute('data-story-card-index', String(index));
+    });
+  };
+
+  const setFeedback = (message, isError = false) => {
+    if (!viewFeedback) return;
+    if (feedbackTimer) {
+      window.clearTimeout(feedbackTimer);
+      feedbackTimer = null;
+    }
+    viewFeedback.textContent = message || '';
+    viewFeedback.classList.toggle('is-error', Boolean(isError && message));
+    if (message) {
+      feedbackTimer = window.setTimeout(() => {
+        viewFeedback.textContent = '';
+        viewFeedback.classList.remove('is-error');
+      }, 2800);
+    }
+  };
+
+  const clearStoryPlayback = () => {
+    if (storyTimer) {
+      window.clearTimeout(storyTimer);
+      storyTimer = null;
+    }
+    if (storyAnimationFrame) {
+      window.cancelAnimationFrame(storyAnimationFrame);
+      storyAnimationFrame = null;
+    }
+    if (viewVideo) {
+      viewVideo.pause();
+      viewVideo.removeAttribute('src');
+      viewVideo.load();
+      viewVideo.onloadedmetadata = null;
+      viewVideo.onended = null;
+      viewVideo.onerror = null;
+    }
+  };
+
+  const revealStoryModal = () => {
+    if (!viewModal) return;
+    if (storyCloseTimer) {
+      window.clearTimeout(storyCloseTimer);
+      storyCloseTimer = null;
+    }
+    document.body.classList.add('story-view-active');
+    viewModal.removeAttribute('hidden');
+    viewModal.classList.remove('is-closing');
+    window.requestAnimationFrame(() => {
+      viewModal.classList.add('is-visible');
+    });
+  };
+
+  const scheduleStoryAdvance = (durationMs) => {
+    if (storyTimer) {
+      window.clearTimeout(storyTimer);
+    }
+    storyTimer = window.setTimeout(() => {
+      if (activeStoryIndex < stories.length - 1) {
+        openStoryAt(activeStoryIndex + 1);
+      } else {
+        closeView();
+      }
+    }, durationMs);
+  };
+
+  const renderStoryProgress = (progressValue = 0) => {
+    if (!viewProgress) return;
+    viewProgress.innerHTML = '';
+    stories.forEach((_, index) => {
+      const item = document.createElement('span');
+      item.className = 'story-progress-item';
+      const fill = document.createElement('span');
+      fill.className = 'story-progress-fill';
+      if (index < activeStoryIndex) fill.style.transform = 'scaleX(1)';
+      else if (index === activeStoryIndex) fill.style.transform = `scaleX(${Math.max(0, Math.min(1, progressValue))})`;
+      else fill.style.transform = 'scaleX(0)';
+      item.appendChild(fill);
+      viewProgress.appendChild(item);
+    });
+  };
+
+  const stepStoryProgress = () => {
+    const story = getActiveStory();
+    if (!story) return;
+    let progressValue = 0;
+    if (
+      story.mediaType === 'video' &&
+      viewVideo &&
+      !viewVideo.hidden &&
+      Number.isFinite(viewVideo.duration) &&
+      viewVideo.duration > 0
+    ) {
+      progressValue = viewVideo.currentTime / (currentDurationMs / 1000);
+    } else {
+      progressValue = (Date.now() - storyStartedAt) / currentDurationMs;
+    }
+    renderStoryProgress(progressValue);
+    if (progressValue < 1) {
+      storyAnimationFrame = window.requestAnimationFrame(stepStoryProgress);
+    }
+  };
+
+  const renderReplies = () => {
+    if (!viewReplies) return;
+    viewReplies.innerHTML = '';
+    const story = getActiveStory();
+    const replies = story?.replies || [];
+
+    if (!replies.length) {
+      const emptyNote = document.createElement('div');
+      emptyNote.className = 'story-reply-empty';
+      emptyNote.textContent = 'Пока нет комментариев. Напишите первым.';
+      viewReplies.appendChild(emptyNote);
+      return;
+    }
+
+    replies.slice(0, 3).forEach((reply) => {
+      const item = document.createElement('div');
+      item.className = 'story-reply-chip';
+
+      const avatar = document.createElement('img');
+      avatar.src = reply.authorAvatar;
+      avatar.alt = 'avatar';
+
+      const copy = document.createElement('div');
+      copy.className = 'story-reply-chip-copy';
+
+      const top = document.createElement('div');
+      top.className = 'story-reply-chip-top';
+
+      const author = document.createElement('strong');
+      author.textContent = reply.author;
+      const time = document.createElement('span');
+      time.textContent = reply.time;
+      top.append(author, time);
+
+      const body = document.createElement('p');
+      body.textContent = reply.body;
+
+      copy.append(top, body);
+      item.append(avatar, copy);
+      viewReplies.appendChild(item);
+    });
+  };
+
+  const renderStoryActionState = () => {
+    const story = getActiveStory();
+    if (!story) return;
+    if (likeCount) likeCount.textContent = String(story.likesCount || 0);
+    if (likeButton) {
+      likeButton.classList.toggle('liked', Boolean(story.liked));
+      const icon = likeButton.querySelector('i');
+      if (icon) {
+        icon.className = `${story.liked ? 'fa-solid' : 'fa-regular'} fa-heart`;
+      }
+    }
+    if (repostButton) {
+      repostButton.disabled = Boolean(story.repostedByMe || story.isOwn || storyActionPending);
+      repostButton.classList.toggle('is-done', Boolean(story.repostedByMe || story.isOwn));
+    }
+    if (viewDelete) {
+      if (story.canDelete) {
+        viewDelete.hidden = false;
+        viewDelete.disabled = Boolean(storyActionPending);
+      } else {
+        viewDelete.hidden = true;
+        viewDelete.disabled = true;
+      }
+    }
+  };
+
+  const updateStoryCardCounters = (index) => {
+    const card = storyCards.find((node) => Number(node.getAttribute('data-story-card-index')) === index);
+    const story = stories[index];
+    if (!card || !story) return;
+    const likesTarget = card.querySelector('[data-story-card-likes]');
+    const repliesTarget = card.querySelector('[data-story-card-replies]');
+    if (likesTarget) likesTarget.textContent = String(story.likesCount || 0);
+    if (repliesTarget) repliesTarget.textContent = String(story.repliesCount || 0);
+  };
+
+  const prepareImageStory = (story) => {
+    currentDurationMs = IMAGE_STORY_DURATION;
+    storyStartedAt = Date.now();
+    viewImage.hidden = false;
+    viewVideo.hidden = true;
+    viewImage.src = story.mediaUrl;
+    renderStoryProgress(0);
+    scheduleStoryAdvance(currentDurationMs);
+    storyAnimationFrame = window.requestAnimationFrame(stepStoryProgress);
+  };
+
+  const playStoryVideo = () => {
+    if (!viewVideo) return;
+    viewVideo.muted = false;
+    const promise = viewVideo.play();
+    if (promise && typeof promise.catch === 'function') {
+      promise.catch(() => {
+        viewVideo.muted = true;
+        return viewVideo.play().catch(() => null);
+      });
+    }
+  };
+
+  const prepareVideoStory = (story) => {
+    currentDurationMs = 12000;
+    storyStartedAt = Date.now();
+    viewImage.hidden = true;
+    viewVideo.hidden = false;
+    viewVideo.setAttribute('src', story.mediaUrl);
+    viewVideo.load();
+    renderStoryProgress(0);
+    scheduleStoryAdvance(currentDurationMs);
+    storyAnimationFrame = window.requestAnimationFrame(stepStoryProgress);
+
+    viewVideo.onloadedmetadata = () => {
+      const detectedDuration = Number.isFinite(viewVideo.duration) ? viewVideo.duration * 1000 : currentDurationMs;
+      currentDurationMs = Math.max(MIN_VIDEO_DURATION, Math.min(MAX_VIDEO_DURATION, detectedDuration || currentDurationMs));
+      storyStartedAt = Date.now();
+      renderStoryProgress(0);
+      scheduleStoryAdvance(currentDurationMs);
+      playStoryVideo();
+    };
+
+    viewVideo.onended = () => {
+      if (activeStoryIndex < stories.length - 1) openStoryAt(activeStoryIndex + 1);
+      else closeView();
+    };
+
+    viewVideo.onerror = () => {
+      currentDurationMs = IMAGE_STORY_DURATION;
+      storyStartedAt = Date.now();
+      scheduleStoryAdvance(currentDurationMs);
+      setFeedback('Видео не удалось загрузить полностью, история закроется по таймеру.', true);
+    };
+  };
+
+  const closeView = () => {
+    if (!viewModal || storyViewAnimating) return;
+    storyViewAnimating = true;
+    clearStoryPlayback();
+    activeStoryIndex = -1;
+    replyInput && (replyInput.value = '');
+    setFeedback('');
+    viewModal.classList.remove('is-visible');
+    viewModal.classList.add('is-closing');
+    document.body.classList.remove('story-view-active');
+    storyCloseTimer = window.setTimeout(() => {
+      viewModal.setAttribute('hidden', '');
+      viewModal.classList.remove('is-closing');
+      storyViewAnimating = false;
+    }, 240);
+  };
+
+  const openStoryAt = (index) => {
+    const story = stories[index];
+    if (!story) return;
+    storyViewAnimating = false;
+    activeStoryIndex = index;
+    clearStoryPlayback();
+    setFeedback('');
+
+    if (viewAvatar) viewAvatar.src = story.authorAvatar || '{{ url_for('static', filename='uploads/default-avatar.svg') }}';
+    if (viewAuthor) viewAuthor.textContent = story.author || 'История';
+    if (viewTime) viewTime.textContent = story.time || 'Сейчас';
+    if (viewCaption) viewCaption.textContent = story.caption || 'Без подписи';
+    if (replyInput) replyInput.value = '';
+
+    renderReplies();
+    renderStoryActionState();
+    revealStoryModal();
+
+    if (story.mediaType === 'video') prepareVideoStory(story);
+    else prepareImageStory(story);
+  };
+
+  const sendStoryRequest = async (url, payload) => {
+    const body = new URLSearchParams(payload);
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body,
+      credentials: 'same-origin',
+    });
+
+    let data = {};
+    try {
+      data = await response.json();
+    } catch (error) {
+      data = {};
+    }
+
+    if (!response.ok || !data.ok) {
+      throw new Error(data.error || 'Не удалось выполнить действие с историей.');
+    }
+    return data;
+  };
+
+  const removeStoryAt = (index) => {
+    const card = storyCards[index];
+    if (card) {
+      card.remove();
+    }
+    stories.splice(index, 1);
+    storyCards.splice(index, 1);
+    syncStoryCardIndexes();
+  };
+
+  createOpenButtons.forEach((button) => {
+    button.addEventListener('click', openCreate);
+  });
+
+  createClose?.addEventListener('click', closeCreate);
+  createCancel?.addEventListener('click', closeCreate);
+  createModal?.addEventListener('click', (event) => {
+    if (event.target === createModal) closeCreate();
+  });
+
+  storyCards.forEach((button) => {
+    button.addEventListener('click', () => {
+      const index = Number(button.getAttribute('data-story-card-index') || 0);
+      openStoryAt(index);
+    });
+  });
+
+  likeButton?.addEventListener('click', async () => {
+    const story = getActiveStory();
+    if (!story) return;
+    if (storyActionPending) return;
+    storyActionPending = true;
+    renderStoryActionState();
+    try {
+      const data = await sendStoryRequest(
+        storyRoute(viewModal?.dataset.likeTemplate || '', story.id),
+        { csrf_token: csrfToken },
+      );
+      story.liked = Boolean(data.liked);
+      story.likesCount = Number(data.likesCount || 0);
+      renderStoryActionState();
+      updateStoryCardCounters(activeStoryIndex);
+    } catch (error) {
+      setFeedback(error.message, true);
+    } finally {
+      storyActionPending = false;
+      renderStoryActionState();
+    }
+  });
+
+  repostButton?.addEventListener('click', async () => {
+    const story = getActiveStory();
+    if (!story) return;
+    if (storyActionPending || story.repostedByMe || story.isOwn) {
+      setFeedback(story.isOwn ? 'Это уже ваша история.' : 'Эта история уже добавлена в ваши истории.');
+      return;
+    }
+    storyActionPending = true;
+    renderStoryActionState();
+    try {
+      const data = await sendStoryRequest(
+        storyRoute(viewModal?.dataset.repostTemplate || '', story.id),
+        { csrf_token: csrfToken },
+      );
+      story.repostedByMe = true;
+      renderStoryActionState();
+      setFeedback(data.message || 'История добавлена в ваши истории.');
+    } catch (error) {
+      setFeedback(error.message, true);
+    } finally {
+      storyActionPending = false;
+      renderStoryActionState();
+    }
+  });
+
+  viewDelete?.addEventListener('click', async () => {
+    const story = getActiveStory();
+    if (!story || !story.canDelete || storyActionPending) return;
+    storyActionPending = true;
+    renderStoryActionState();
+    try {
+      const data = await sendStoryRequest(
+        storyRoute(viewModal?.dataset.deleteTemplate || '', story.id),
+        { csrf_token: csrfToken },
+      );
+      const deletedIndex = activeStoryIndex;
+      removeStoryAt(deletedIndex);
+      setFeedback(data.message || 'История удалена.');
+
+      if (!stories.length) {
+        closeView();
+        return;
+      }
+
+      const nextIndex = Math.min(deletedIndex, stories.length - 1);
+      openStoryAt(nextIndex);
+    } catch (error) {
+      setFeedback(error.message, true);
+    } finally {
+      storyActionPending = false;
+      renderStoryActionState();
+    }
+  });
+
+  replyForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const story = getActiveStory();
+    const body = (replyInput?.value || '').trim();
+    if (!story) return;
+    if (!body) {
+      setFeedback('Напишите комментарий к истории.', true);
+      return;
+    }
+
+    try {
+      const data = await sendStoryRequest(
+        storyRoute(viewModal?.dataset.replyTemplate || '', story.id),
+        { csrf_token: csrfToken, body },
+      );
+      story.replies = [data.reply, ...(story.replies || [])];
+      story.repliesCount = Number(data.repliesCount || story.replies.length);
+      replyInput.value = '';
+      renderReplies();
+      updateStoryCardCounters(activeStoryIndex);
+      setFeedback('Комментарий отправлен.');
+    } catch (error) {
+      setFeedback(error.message, true);
+    }
+  });
+
+  viewClose?.addEventListener('click', closeView);
+  viewPrev?.addEventListener('click', () => {
+    if (activeStoryIndex > 0) openStoryAt(activeStoryIndex - 1);
+  });
+  viewNext?.addEventListener('click', () => {
+    if (activeStoryIndex >= 0 && activeStoryIndex < stories.length - 1) openStoryAt(activeStoryIndex + 1);
+    else closeView();
+  });
+
+  viewModal?.addEventListener('click', (event) => {
+    if (event.target === viewModal) closeView();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (viewModal?.hasAttribute('hidden')) return;
+    if (event.key === 'ArrowLeft' && activeStoryIndex > 0) openStoryAt(activeStoryIndex - 1);
+    if (event.key === 'ArrowRight') {
+      if (activeStoryIndex >= 0 && activeStoryIndex < stories.length - 1) openStoryAt(activeStoryIndex + 1);
+      else closeView();
+    }
+    if (event.key === 'Escape') closeView();
+  });
+})();
+</script>
+{% endblock %}

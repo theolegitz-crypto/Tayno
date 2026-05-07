@@ -1,0 +1,144 @@
+﻿{% extends 'base.html' %}
+{% block title %}Сообщения Tayno{% endblock %}
+{% block content %}
+<div class="vk-shell messenger-two-col picker-inline-only">
+    <aside class="panel glass vk-left">
+        <nav class="vk-menu">
+            <a class="vk-menu-item" href="{{ url_for('main.profile') }}"><i class="fa-regular fa-user"></i> Профиль</a>
+            <a class="vk-menu-item" href="{{ url_for('feed.index') }}"><i class="fa-regular fa-newspaper"></i> Лента</a>
+            <a class="vk-menu-item" href="{{ url_for('main.music') }}"><i class="fa-solid fa-music"></i> Музыка</a>
+            <a class="vk-menu-item active" href="{{ url_for('main.messages') }}"><i class="fa-regular fa-comments"></i> Сообщения</a>
+            <a class="vk-menu-item" href="{{ url_for('main.search') }}"><i class="fa-solid fa-magnifying-glass"></i> Поиск</a>
+            <a class="vk-menu-item" href="{{ url_for('main.settings') }}"><i class="fa-solid fa-sliders"></i> Настройки</a>
+        </nav>
+
+        <div class="vk-divider"></div>
+
+        <div class="vk-block-head">
+            <h3>Сообщения</h3>
+            <a class="tiny-btn" href="{{ url_for('chats.create_group') }}">+ Группа</a>
+        </div>
+
+        <div class="dialog-search-wrap">
+            <input id="dialog-search" type="text" placeholder="Поиск по сообщениям...">
+        </div>
+
+        <ul id="chat-list" class="vk-chat-list">
+            {% for chat in chats %}
+                <li class="chat-item" data-chat-id="{{ chat.id }}" data-chat-title="{{ chat.display_title }}" data-chat-subtitle="{{ chat.display_subtitle }}" data-chat-avatar="{{ url_for('static', filename='uploads/' ~ chat.display_avatar) }}" data-chat-profile-url="{{ chat.display_profile_url }}" data-chat-unread-count="{{ chat.unread_count }}">
+                    <img class="chat-avatar" src="{{ url_for('static', filename='uploads/' ~ chat.display_avatar) }}" alt="avatar">
+                    <div class="chat-texts">
+                        <div class="chat-title-row">
+                            <div class="chat-title">{{ chat.display_title }}</div>
+                            {% if chat.display_last_message_time %}
+                                <small class="chat-time">{{ chat.display_last_message_time }}</small>
+                            {% endif %}
+                        </div>
+                        <div class="chat-preview-row">
+                            <small class="chat-kind chat-preview">{{ chat.last_message_preview }}</small>
+                            {% if chat.unread_count %}
+                                <span class="chat-unread">{{ chat.unread_count }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </li>
+            {% else %}
+                <li class="empty-note">Чатов пока нет.</li>
+            {% endfor %}
+        </ul>
+    </aside>
+
+    <section class="vk-main">
+        <article class="panel glass dialog-card">
+            <div class="chat-header">
+                <div class="chat-header-main">
+                    <img id="active-chat-avatar" class="chat-avatar" src="{{ url_for('static', filename='uploads/default-avatar.svg') }}" alt="avatar">
+                    <div class="chat-header-meta">
+                        <a id="active-chat-title-link" class="chat-header-title-link" href="#">
+                            <h2 id="active-chat-title"></h2>
+                        </a>
+                        <input id="message-search-input" class="chat-header-search" type="text" placeholder="Поиск в сообщениях...">
+                    </div>
+                </div>
+                <div id="typing-indicator"></div>
+            </div>
+
+            <section id="dialog-picker-inline" class="dialog-picker-inline">
+                <div class="dialog-picker-inline-head">
+                    <strong>Доступные диалоги</strong>
+                </div>
+                <div class="dialog-picker-inline-list" id="dialog-picker-inline-list">
+                    {% for chat in chats %}
+                        <button type="button" class="dialog-picker-item" data-chat-id="{{ chat.id }}" data-chat-unread-count="{{ chat.unread_count }}">
+                            <img class="chat-avatar" src="{{ url_for('static', filename='uploads/' ~ chat.display_avatar) }}" alt="avatar">
+                            <div class="chat-texts">
+                                <div class="chat-title-row">
+                                    <div class="chat-title">{{ chat.display_title }}</div>
+                                    {% if chat.display_last_message_time %}
+                                        <small class="chat-time">{{ chat.display_last_message_time }}</small>
+                                    {% endif %}
+                                </div>
+                                <div class="chat-preview-row">
+                                    <small class="chat-kind chat-preview">{{ chat.last_message_preview }}</small>
+                                    {% if chat.unread_count %}
+                                        <span class="chat-unread">{{ chat.unread_count }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </button>
+                    {% else %}
+                        <div class="empty-note">У вас пока нет диалогов.</div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <div id="messages" class="messages"></div>
+
+            <div id="message-select-bar" class="message-select-bar" hidden>
+                <button type="button" class="tiny-btn" id="message-select-clear"><i class="fa-solid fa-xmark"></i></button>
+                <div id="message-select-count">0 сообщений</div>
+                <button type="button" class="tiny-btn" id="message-forward-here-btn"><i class="fa-solid fa-reply"></i> Переслать сюда</button>
+                <button type="button" class="tiny-btn" id="message-forward-other-btn"><i class="fa-solid fa-share"></i> Переслать</button>
+                <button type="button" class="tiny-btn" id="message-select-menu-trigger"><i class="fa-solid fa-ellipsis"></i></button>
+                <div id="message-select-menu" class="message-select-menu" hidden>
+                    <button type="button" class="message-select-menu-item danger" id="message-delete-selected"><i class="fa-regular fa-trash-can"></i> Удалить</button>
+                    <button type="button" class="message-select-menu-item" id="message-report-selected"><i class="fa-regular fa-flag"></i> Пожаловаться</button>
+                </div>
+            </div>
+
+            <form id="message-form" class="message-form" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <textarea name="body" id="message-body" placeholder="Напишите сообщение..."></textarea>
+                <input type="file" name="attachment" id="message-attachment">
+                <button type="submit" class="btn-primary">Отправить</button>
+            </form>
+        </article>
+    </section>
+</div>
+
+<div id="message-forward-modal" class="track-share-modal" hidden>
+    <div class="track-share-card glass">
+        <div class="track-share-head">
+            <div>
+                <div class="track-share-title">Переслать сообщения</div>
+                <div class="track-share-sub" id="message-forward-sub">Выберите один или несколько диалогов</div>
+            </div>
+            <button type="button" class="player-library-close" id="message-forward-close" aria-label="Закрыть">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="track-share-list" id="message-forward-list"></div>
+        <div class="track-share-actions">
+            <button type="button" class="btn-secondary" id="message-forward-cancel">Закрыть</button>
+            <button type="button" class="btn-primary" id="message-forward-send">Отправить</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.TAYNO_INITIAL_CHAT_ID = {{ request.args.get('chat_id', 'null') }};
+</script>
+<script src="{{ url_for('static', filename='js/messenger.js') }}"></script>
+{% endblock %}

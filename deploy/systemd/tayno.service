@@ -1,0 +1,17 @@
+[Unit]
+Description=Tayno Flask-SocketIO application
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=tayno
+Group=www-data
+WorkingDirectory=/srv/tayno
+EnvironmentFile=/srv/tayno/.env
+ExecStart=/srv/tayno/.venv/bin/gunicorn --worker-class eventlet -w 1 --bind 127.0.0.1:8000 run:app
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

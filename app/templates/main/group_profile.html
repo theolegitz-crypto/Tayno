@@ -1,0 +1,382 @@
+{% extends 'base.html' %}
+{% block title %}Сообщество | Tayno{% endblock %}
+{% block content %}
+{% set stats = namespace(online=0, leaders=0) %}
+{% for member in members %}
+    {% if member.user and member.user.is_online %}
+        {% set stats.online = stats.online + 1 %}
+    {% endif %}
+    {% if member.role in ['owner', 'admin'] %}
+        {% set stats.leaders = stats.leaders + 1 %}
+    {% endif %}
+{% endfor %}
+
+<div class="group-layout">
+    <section class="panel glass group-hero-card">
+        <div class="group-hero-surface"></div>
+        <div class="group-hero-main">
+            <div class="group-hero-primary">
+                <div class="group-avatar-stack">
+                    <img class="group-avatar-xl" src="{{ url_for('static', filename='uploads/' ~ (group.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                    <div class="group-avatar-badge">
+                        {% if membership %}
+                            Вы участник
+                        {% else %}
+                            Открыто по ссылке
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="group-hero-copy">
+                    <div class="group-pill">Сообщество</div>
+                    <h1>{{ group.title or ('Группа #' ~ group.id) }}</h1>
+                    <p class="group-description">
+                        {{ group.description or 'Пока нет описания. Добавьте пару строк о целях, формате общения и о том, для кого это сообщество.' }}
+                    </p>
+
+                    <div class="group-stats">
+                        <span><i class="fa-solid fa-users"></i> {{ members|length }} участников</span>
+                        <span><i class="fa-solid fa-signal"></i> {{ stats.online }} онлайн</span>
+                        <span><i class="fa-regular fa-calendar"></i> {{ group.created_at.strftime('%d.%m.%Y') }}</span>
+                    </div>
+
+                    <div class="row-actions group-hero-actions">
+                        {% if membership %}
+                            <a class="btn-secondary group-hero-btn" href="{{ url_for('main.messages', chat_id=group.id) }}">
+                                <i class="fa-regular fa-comments"></i> Открыть чат
+                            </a>
+                            <form method="POST" action="{{ url_for('chats.leave_group', chat_id=group.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="btn-secondary group-hero-btn" type="submit">
+                                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Выйти
+                                </button>
+                            </form>
+                        {% elif invite_url %}
+                            <a class="btn-primary group-hero-btn" href="{{ url_for('chats.join_by_invite', invite_code=group.invite_code) }}">
+                                <i class="fa-solid fa-user-plus"></i> Вступить
+                            </a>
+                        {% endif %}
+                        <a class="btn-secondary group-hero-btn" href="{{ url_for('main.search', q=group.title, type='groups') }}">
+                            <i class="fa-solid fa-magnifying-glass"></i> Похожие сообщества
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <aside class="group-hero-side">
+                <div class="group-stat-panel">
+                    <span class="group-stat-value">{{ stats.leaders }}</span>
+                    <span class="group-stat-label">руководят сообществом</span>
+                </div>
+                <div class="group-stat-panel">
+                    <span class="group-stat-value">{{ recent_messages|length }}</span>
+                    <span class="group-stat-label">последних сообщений в обзоре</span>
+                </div>
+                <div class="group-stat-panel">
+                    <span class="group-stat-value">
+                        {% if owner and owner.user %}
+                            {{ owner.user.full_name }}
+                        {% else %}
+                            Tayno
+                        {% endif %}
+                    </span>
+                    <span class="group-stat-label">владелец пространства</span>
+                </div>
+            </aside>
+        </div>
+
+        <div class="group-highlight-grid">
+            <article class="group-highlight-card">
+                <strong>Формат</strong>
+                <span>{% if membership %}Вы уже участник и можете продолжать общение в чате.{% else %}Вступление происходит по invite-ссылке без лишних шагов.{% endif %}</span>
+            </article>
+            <article class="group-highlight-card">
+                <strong>Люди</strong>
+                <span>{{ stats.online }} участников сейчас в сети, всего {{ members|length }} человек в этом пространстве.</span>
+            </article>
+            <article class="group-highlight-card">
+                <strong>Ритм</strong>
+                <span>{% if recent_messages %}Последняя активность была {{ recent_messages[0].created_at.strftime('%d.%m.%Y в %H:%M') }}.{% else %}Пока тихо — хороший момент задать тон первому сообщению.{% endif %}</span>
+            </article>
+        </div>
+    </section>
+
+    <div class="group-grid">
+        <section class="panel glass group-content-card">
+            <div class="group-section-head group-section-head-rich">
+                <div>
+                    <h2>Лента сообщества</h2>
+                    <small>Отдельные публикации внутри сообщества, не смешанные с общей лентой</small>
+                </div>
+            </div>
+
+            {% if can_publish_posts %}
+                <article class="group-post-composer">
+                    <form method="POST" enctype="multipart/form-data" class="group-post-form">
+                        {{ post_form.hidden_tag() }}
+                        <input type="hidden" name="group_post_form" value="1">
+                        <div class="group-post-form-top">
+                            <img class="friend-avatar" src="{{ url_for('static', filename='uploads/' ~ (current_user.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                            {{ post_form.body(placeholder='Опубликуйте новость, анонс или важное сообщение для участников', rows=3) }}
+                        </div>
+                        <div class="group-post-form-actions">
+                            <div class="feed-compose-file">
+                                {{ post_form.image(id='group-post-image-input', class_='feed-image-input', data_no_enhance='1') }}
+                                <label for="group-post-image-input" class="tiny-btn" aria-label="Добавить изображение"><i class="fa-regular fa-image"></i></label>
+                            </div>
+                            {{ post_form.submit(class_='btn-primary group-post-submit', value='Опубликовать пост') }}
+                        </div>
+                    </form>
+                </article>
+            {% endif %}
+
+            <div class="group-post-list">
+                {% for post in group_posts %}
+                    <article class="group-post-card">
+                        <header class="profile-post-head">
+                            <a href="{{ url_for('main.user_profile', user_id=post.author.id) }}">
+                                <img class="friend-avatar" src="{{ url_for('static', filename='uploads/' ~ (post.author.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                            </a>
+                            <div class="profile-post-meta">
+                                <a class="profile-post-author" href="{{ url_for('main.user_profile', user_id=post.author.id) }}">{{ post.author.full_name }}</a>
+                                <small class="muted">{{ post.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                            </div>
+                        </header>
+
+                        {% if post.body %}
+                            <div class="group-post-body">{{ post.body }}</div>
+                        {% endif %}
+
+                        {% if post.image %}
+                            <img src="{{ url_for('static', filename='uploads/' ~ post.image) }}" alt="post-image" class="post-image">
+                        {% endif %}
+
+                        <div class="row-actions profile-post-actions">
+                            {% set liked_by_me = (post.likes | selectattr('user_id', 'equalto', current_user.id) | list | length) > 0 %}
+                            <form method="POST" action="{{ url_for('feed.like', post_id=post.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="tiny-btn post-action-btn{% if liked_by_me %} liked{% endif %}" type="submit" aria-label="Лайк">
+                                    <i class="{% if liked_by_me %}fa-solid{% else %}fa-regular{% endif %} fa-heart"></i>
+                                    <span>{{ post.likes|length }}</span>
+                                </button>
+                            </form>
+                            {% if current_user.is_admin or post.author_id == current_user.id %}
+                                <form method="POST" action="{{ url_for('feed.delete', post_id=post.id) }}" onsubmit="return confirm('Удалить пост?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button class="tiny-btn post-action-btn danger" type="submit" aria-label="Удалить пост">
+                                        <i class="fa-regular fa-trash-can"></i>
+                                    </button>
+                                </form>
+                            {% endif %}
+                            <span class="post-comments-chip"><i class="fa-regular fa-comments"></i> {{ post.comments|length }}</span>
+                        </div>
+
+                        <form method="POST" action="{{ url_for('feed.comment', post_id=post.id) }}" class="profile-comment-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="text" name="body" placeholder="Комментарий к посту..." required>
+                            <button class="tiny-btn" type="submit">Отправить</button>
+                        </form>
+
+                        <div class="profile-comments">
+                            {% for comment in post.comments | selectattr('parent_id', 'none') | sort(attribute='created_at') %}
+                                <div class="profile-comment">
+                                    <a href="{{ url_for('main.user_profile', user_id=comment.author.id) }}">
+                                        <img class="friend-avatar" src="{{ url_for('static', filename='uploads/' ~ (comment.author.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                                    </a>
+                                    <div class="profile-comment-main">
+                                        <div class="profile-comment-top">
+                                            <a class="profile-post-author" href="{{ url_for('main.user_profile', user_id=comment.author.id) }}">{{ comment.author.full_name }}</a>
+                                            <small class="muted">{{ comment.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                        </div>
+                                        <div class="profile-comment-text">{{ comment.body }}</div>
+                                        <div class="row-actions">
+                                            {% set comment_liked_by_me = comment.id in liked_comment_ids %}
+                                            <form method="POST" action="{{ url_for('feed.like_comment', comment_id=comment.id) }}">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <button class="tiny-btn comment-like-btn{% if comment_liked_by_me %} liked{% endif %}" type="submit">
+                                                    <i class="{% if comment_liked_by_me %}fa-solid{% else %}fa-regular{% endif %} fa-heart"></i> {{ comment.likes|length }}
+                                                </button>
+                                            </form>
+                                            {% if current_user.is_admin or comment.author_id == current_user.id %}
+                                                <form method="POST" action="{{ url_for('feed.delete_comment', comment_id=comment.id) }}" onsubmit="return confirm('Удалить комментарий?');">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <button class="tiny-btn danger" type="submit"><i class="fa-regular fa-trash-can"></i></button>
+                                                </form>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                            {% else %}
+                                <div class="empty-note">Пока нет комментариев к постам сообщества.</div>
+                            {% endfor %}
+                        </div>
+                    </article>
+                {% else %}
+                    <div class="group-empty-state group-post-empty">
+                        <i class="fa-regular fa-newspaper"></i>
+                        <div>
+                            <p>Пока нет постов в ленте сообщества.</p>
+                            <small>{% if can_publish_posts %}Опубликуйте первую заметку, чтобы задать контекст участникам.{% else %}Когда администраторы начнут публиковать обновления, они появятся здесь.{% endif %}</small>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <div class="group-section-head group-section-head-rich">
+                <div>
+                    <h2>Активность</h2>
+                    <small>Последние сообщения из общего чата сообщества</small>
+                </div>
+                {% if membership %}
+                    <a class="tiny-btn group-head-action" href="{{ url_for('main.messages', chat_id=group.id) }}">
+                        <i class="fa-regular fa-comments"></i> Перейти в чат
+                    </a>
+                {% endif %}
+            </div>
+
+            <div class="group-message-list">
+                {% for message in recent_messages %}
+                    <article class="group-message-card">
+                        <div class="group-message-avatar-wrap">
+                            <img class="friend-avatar" src="{{ url_for('static', filename='uploads/' ~ (message.author.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                        </div>
+                        <div class="group-message-body">
+                            <div class="group-message-top">
+                                <a class="profile-post-author" href="{{ url_for('main.user_profile', user_id=message.author.id) }}">{{ message.author.full_name }}</a>
+                                <small class="muted">{{ message.created_at.strftime('%d.%m.%Y %H:%M') }}</small>
+                            </div>
+                            <div class="group-message-text">
+                                {% if message.is_deleted %}
+                                    [Сообщение удалено]
+                                {% elif message.body %}
+                                    {{ message.body[:280] }}{% if message.body|length > 280 %}...{% endif %}
+                                {% elif message.attachment_type == 'image' %}
+                                    Изображение
+                                {% elif message.attachment_type == 'track' %}
+                                    Музыкальный трек
+                                {% elif message.attachment %}
+                                    Вложение
+                                {% else %}
+                                    Сообщение
+                                {% endif %}
+                            </div>
+                            <div class="group-message-meta-row">
+                                {% if message.is_deleted %}
+                                    <span class="group-meta-badge is-muted"><i class="fa-regular fa-trash-can"></i> Удалено</span>
+                                {% elif message.attachment_type == 'image' %}
+                                    <span class="group-meta-badge"><i class="fa-regular fa-image"></i> Медиа</span>
+                                {% elif message.attachment_type == 'track' %}
+                                    <span class="group-meta-badge"><i class="fa-solid fa-music"></i> Трек</span>
+                                {% elif message.attachment %}
+                                    <span class="group-meta-badge"><i class="fa-regular fa-file"></i> Файл</span>
+                                {% else %}
+                                    <span class="group-meta-badge is-muted"><i class="fa-regular fa-message"></i> Текст</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </article>
+                {% else %}
+                    <div class="group-empty-state">
+                        <i class="fa-regular fa-comments"></i>
+                        <div>
+                            <p>В этом сообществе пока нет сообщений.</p>
+                            <small>Откройте чат и задайте первый тон общения.</small>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <aside class="group-side">
+            <section class="panel glass widget group-details-card">
+                <div class="group-section-head">
+                    <h3>О сообществе</h3>
+                    <small>ID {{ group.id }}</small>
+                </div>
+                <div class="group-detail-list">
+                    <div class="group-detail-row">
+                        <span>Владелец</span>
+                        <strong>{% if owner and owner.user %}{{ owner.user.full_name }}{% else %}Не назначен{% endif %}</strong>
+                    </div>
+                    <div class="group-detail-row">
+                        <span>Участников онлайн</span>
+                        <strong>{{ stats.online }}</strong>
+                    </div>
+                    <div class="group-detail-row">
+                        <span>Админы и владелец</span>
+                        <strong>{{ stats.leaders }}</strong>
+                    </div>
+                    <div class="group-detail-row">
+                        <span>Статус для вас</span>
+                        <strong>{% if membership %}Участник{% else %}Гость{% endif %}</strong>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel glass widget">
+                <div class="group-section-head">
+                    <h3>Участники</h3>
+                    <small>{{ members|length }}</small>
+                </div>
+                <div class="group-member-list">
+                    {% for member in members %}
+                        <article class="group-member-card">
+                            <img class="friend-avatar" src="{{ url_for('static', filename='uploads/' ~ (member.user.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                            <div class="group-member-meta">
+                                <a class="profile-post-author" href="{{ url_for('main.user_profile', user_id=member.user.id) }}">{{ member.user.full_name }}</a>
+                                <div class="group-member-subline">
+                                    <small class="muted">
+                                        {% if member.role == 'owner' %}Владелец{% elif member.role == 'admin' %}Администратор{% else %}Участник{% endif %}
+                                    </small>
+                                    {% if member.user.is_online %}
+                                        <span class="group-online-pill">онлайн</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            </section>
+
+            {% if membership and membership.role in ['owner', 'admin'] %}
+                <section class="panel glass widget">
+                    <div class="group-section-head">
+                        <h3>Приглашение</h3>
+                        <small>Ссылка для входа</small>
+                    </div>
+                    <div class="group-invite-box group-invite-box-rich">
+                        <input type="text" value="{{ invite_url }}" readonly onclick="this.select()">
+                        <div class="group-inline-note">Скопируйте ссылку и отправьте ее тем, кого хотите быстро добавить в сообщество.</div>
+                    </div>
+                </section>
+
+                <section class="panel glass widget">
+                    <div class="group-section-head">
+                        <h3>Пригласить друзей</h3>
+                        <small>{{ invite_candidates|length }}</small>
+                    </div>
+                    <div class="group-invite-list">
+                        {% for user in invite_candidates %}
+                            <article class="group-member-card group-member-card-action">
+                                <img class="friend-avatar" src="{{ url_for('static', filename='uploads/' ~ (user.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                                <div class="group-member-meta">
+                                    <a class="profile-post-author" href="{{ url_for('main.user_profile', user_id=user.id) }}">{{ user.full_name }}</a>
+                                    <small class="muted">{{ user.status or ('@' ~ user.username) }}</small>
+                                </div>
+                                <form method="POST" action="{{ url_for('chats.invite_to_group', chat_id=group.id, user_id=user.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button class="tiny-btn group-invite-btn" type="submit"><i class="fa-solid fa-user-plus"></i> Пригласить</button>
+                                </form>
+                            </article>
+                        {% else %}
+                            <div class="empty-note group-empty-note">
+                                Все доступные друзья уже в сообществе, либо у вас пока нет друзей для приглашения.
+                            </div>
+                        {% endfor %}
+                    </div>
+                </section>
+            {% endif %}
+        </aside>
+    </div>
+</div>
+{% endblock %}

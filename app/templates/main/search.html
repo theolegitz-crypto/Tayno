@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% block title %}Поиск | Tayno{% endblock %}
+{% block content %}
+<div class="search-layout">
+    <section class="panel glass search-main-card">
+        <h1>Результаты поиска</h1>
+
+        <form class="search-page-form" action="{{ url_for('main.search') }}" method="GET">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" name="q" value="{{ query }}" placeholder="Введите запрос">
+            <input type="hidden" name="type" value="{{ search_type or 'all' }}">
+            <button class="btn-primary" type="submit">Найти</button>
+        </form>
+
+        {% if users %}
+            <section class="search-section">
+                <div class="search-section-head">
+                    <h2>Люди</h2>
+                    <a href="{{ url_for('main.search', q=query, type='people') }}">Показать всех</a>
+                </div>
+                <div class="search-entity-list">
+                    {% for user in users %}
+                        <article class="search-entity-row">
+                            <a class="search-entity-avatar" href="{{ url_for('main.user_profile', user_id=user.id) }}">
+                                <img src="{{ url_for('static', filename='uploads/' ~ (user.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                            </a>
+                            <div class="search-entity-meta">
+                                <a class="search-entity-title" href="{{ url_for('main.user_profile', user_id=user.id) }}">{{ user.full_name }}</a>
+                                <div class="muted">{{ user.status or ('@' ~ user.username) }}</div>
+                            </div>
+                            <div class="search-entity-actions">
+                                {% if user.id != current_user.id %}
+                                    <form method="POST" action="{{ url_for('chats.private_chat', user_id=user.id) }}">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button class="tiny-btn" type="submit"><i class="fa-regular fa-message"></i></button>
+                                    </form>
+                                    {% if user.id in friend_ids_set %}
+                                        <button class="tiny-btn" type="button" disabled><i class="fa-solid fa-user-check"></i></button>
+                                    {% elif user.id in outgoing_request_ids %}
+                                        <button class="tiny-btn" type="button" disabled><i class="fa-regular fa-clock"></i></button>
+                                    {% else %}
+                                        <form method="POST" action="{{ url_for('friends.add_friend', user_id=user.id) }}">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button class="tiny-btn" type="submit"><i class="fa-solid fa-user-plus"></i></button>
+                                        </form>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+
+        {% if groups %}
+            <section class="search-section search-section-groups">
+                <div class="search-section-head">
+                    <h2>Сообщества</h2>
+                    <a href="{{ url_for('main.search', q=query, type='groups') }}">Показать все</a>
+                </div>
+                <div class="search-entity-list search-entity-list-groups">
+                    {% for group in groups %}
+                        <article class="search-entity-row search-entity-row-groups">
+                            <a class="search-entity-avatar" href="{{ url_for('main.group_profile', group_id=group.id) }}">
+                                <img src="{{ url_for('static', filename='uploads/' ~ (group.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                            </a>
+                            <div class="search-entity-meta">
+                                <a class="search-entity-title" href="{{ url_for('main.group_profile', group_id=group.id) }}">{{ group.title or ('Группа #' ~ group.id) }}</a>
+                                <div class="muted">Участников: {{ group.members|length }}</div>
+                            </div>
+                            <div class="search-entity-actions">
+                                <a class="tiny-btn" href="{{ url_for('main.group_profile', group_id=group.id) }}"><i class="fa-regular fa-eye"></i></a>
+                                {% if group.id in group_membership_set %}
+                                    <a class="tiny-btn" href="{{ url_for('main.messages', chat_id=group.id) }}"><i class="fa-regular fa-comments"></i></a>
+                                {% elif group.invite_code %}
+                                    <a class="tiny-btn" href="{{ url_for('chats.join_by_invite', invite_code=group.invite_code) }}"><i class="fa-solid fa-user-plus"></i></a>
+                                {% endif %}
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+
+        {% if posts %}
+            <section class="search-section">
+                <div class="search-section-head">
+                    <h2>Посты</h2>
+                    <a href="{{ url_for('main.search', q=query, type='posts') }}">Показать все</a>
+                </div>
+                <div class="search-post-list">
+                    {% for post in posts %}
+                        <a class="search-post-link" href="{{ post.search_url or url_for('main.open_post', post_id=post.id) }}">
+                            <article class="search-post-item">
+                                <div class="search-post-head">
+                                    <img class="friend-avatar" src="{{ url_for('static', filename='uploads/' ~ (post.author.avatar or 'default-avatar.svg')) }}" alt="avatar">
+                                    <div class="search-post-meta">
+                                        <div class="search-entity-title">{{ post.author.full_name }}</div>
+                                        <small class="muted">{{ post.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                    </div>
+                                </div>
+                                <p>{{ (post.search_preview or '')[:240] }}{% if (post.search_preview or '')|length > 240 %}...{% endif %}</p>
+                            </article>
+                        </a>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+
+        {% if query and not users and not groups and not posts %}
+            <div class="empty-note">Ничего не найдено.</div>
+        {% endif %}
+    </section>
+
+    <aside class="panel glass search-filter-card">
+        <h3>Фильтр</h3>
+        <nav class="search-filter-nav">
+            <a class="{% if (search_type or 'all') == 'all' %}active{% endif %}" href="{{ url_for('main.search', q=query, type='all') }}">Все</a>
+            <a class="{% if search_type == 'people' %}active{% endif %}" href="{{ url_for('main.search', q=query, type='people') }}">Люди</a>
+            <a class="{% if search_type == 'posts' %}active{% endif %}" href="{{ url_for('main.search', q=query, type='posts') }}">Посты</a>
+            <a class="{% if search_type == 'groups' %}active{% endif %}" href="{{ url_for('main.search', q=query, type='groups') }}">Сообщества</a>
+        </nav>
+    </aside>
+</div>
+{% endblock %}
