@@ -4590,6 +4590,10 @@ html[data-theme='white-black'] .group-hero-actions .btn-secondary {
     grid-template-columns: 1fr;
   }
 
+  .vk-shell.messenger-two-col {
+    grid-template-columns: 1fr;
+  }
+
   .vk-left,
   .vk-right {
     max-height: none;
@@ -4767,6 +4771,15 @@ html[data-theme='white-black'] .group-hero-actions .btn-secondary {
 
   .settings-actions .btn-primary {
     width: 100%;
+  }
+
+  .picker-inline-only .vk-left {
+    overflow: visible;
+  }
+
+  .picker-inline-only .vk-main,
+  .picker-inline-only .dialog-card {
+    min-width: 0;
   }
 }
 
@@ -5006,6 +5019,15 @@ html[data-theme='white-black'] .group-hero-actions .btn-secondary {
     width: 100%;
   }
 
+  .picker-inline-only .vk-left {
+    padding: 8px;
+  }
+
+  .dialog-picker-item {
+    grid-template-columns: auto 1fr;
+    align-items: start;
+  }
+
   .messages {
     height: min(58vh, 480px);
     padding: 10px;
@@ -5126,6 +5148,23 @@ html[data-theme='white-black'] .group-hero-actions .btn-secondary {
   .search-post-head {
     align-items: flex-start;
     flex-wrap: wrap;
+  }
+
+  .picker-inline-only .vk-left {
+    padding: 7px;
+  }
+
+  .dialog-card {
+    padding: 8px;
+  }
+
+  .dialog-picker-inline {
+    padding: 8px;
+  }
+
+  .dialog-picker-item,
+  .chat-item {
+    padding: 7px;
   }
 
   .message {
